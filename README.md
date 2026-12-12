@@ -1,12 +1,21 @@
 # SLACKWATER CHART
 
-Lay a plank bridge across a sandbar to open a shortcut — then lift
-it back and relay it elsewhere as the tide turns. Turn a sluice gate
-to cut a brand-new canal through a sandbar (or silt it shut again)
-while every current reverses. Light beacons to unlock the harbor,
-drop anchor to hold the tide, and ink the water route home before
-the tide gauge fills. A wrong turn into a dead channel burns 4 ink.
-The tools do not spend counters; they redraw the maze itself.
+**The tide redraws the maze.** This is not a lantern, ember or fog
+maze where you reveal a fixed layout and collect keys: the maze
+itself is reversible, and you edit it while you sail it. Turn one
+sluice gate and it cuts a brand-new canal through a sandbar — land
+becomes water, two channels join — while **every current on the
+chart reverses**, so the shortcut you just opened also flips every
+push that was carrying you home; turn it again and the canal silts
+shut. Lay your one scarce plank across a sandbar, then lift it back
+and relay the same boards elsewhere: the old shortcut closes, a new
+one opens. Progress is ink: every channel you sail turns from pale
+pencil sketch to permanent dark ink on the chart and minimap, and
+ink is also the resource a wrong turn burns. Light beacons to unlock
+the harbor, drop anchor to hold the tide, and ink the route home
+before the tide gauge fills. The tools do not spend counters; they
+redraw the maze itself — and every redraw has a price somewhere
+else on the chart.
 
 You are the chart-keeper of a small sailing boat in a parchment
 archipelago. The maze is the water: channels wind between islands,
