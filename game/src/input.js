@@ -1,4 +1,4 @@
-// input.js — helm controls: WASD / arrow keys sail, E or Space
+// input.js — helm controls: WASD / arrow keys sail, Q drops anchor, E or Space
 // turns the nearest sluice gate, mouse clicks a gate to turn it or
 // clicks water to chart a course there. One job: keyboard + mouse.
 
@@ -31,6 +31,9 @@ export function bindHelm(canvas, board, handlers) {
     if (event.code === "KeyE" || event.code === "Space") {
       event.preventDefault();
       handlers.onTurnNearestGate();
+    } else if (event.code === "KeyQ") {
+      event.preventDefault();
+      handlers.onDropAnchor();
     } else if (event.code === "KeyR") {
       handlers.onRestart();
     } else if (event.code === "Enter") {

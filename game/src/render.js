@@ -5,26 +5,26 @@
 
 import { cellKey } from "./chart-gen.js";
 import { chartPercent, drawMinimap, drawInkTrail, isInked } from "./ink-map.js";
-import { drawBeacon, litCount } from "./beacons.js";
+import { drawBeacon, litCount, harborNeed, harborOpen } from "./beacons.js";
 import { formatClock, tidePercent, tideGaugeColor, bannerVisible, sluiceAngle } from "./tide.js";
 
 export const VIEW_W = 1280;
 export const VIEW_H = 480;
-const BOARD = { x: 14, y: 12, w: 884, h: 406 };
-const PANEL = { x: 910, y: 12, w: 356, h: 406 };
-const FOOTER = { x: 14, y: 426, w: 1252, h: 42 };
+const BOARD = { x: 10, y: 12, w: 952, h: 406 };
+const PANEL = { x: 972, y: 12, w: 298, h: 406 };
+const FOOTER = { x: 10, y: 426, w: 1260, h: 42 };
 
 const INK_BROWN = "#4a3418";
 const PARCHMENT = "#f2e4c0";
-const LAND = "#d9bd83";
-const LAND_DARK = "#c3a262";
-const WATER_SKETCH = "#b9d6c6";
-const WATER_INKED = "#17616b";
-const WATER_DEEP = "#0f4a56";
+const LAND = "#e7cd97";
+const LAND_DARK = "#e7cd97";
+const WATER_SKETCH = "#4ea39b";
+const WATER_INKED = "#0a3d5c";
+const WATER_DEEP = "#0a3d5c";
 const HARBOR_RED = "#b3402a";
 
 export function boardGeometry(chart) {
-  const cell = Math.floor(Math.min(BOARD.w / chart.cols, BOARD.h / chart.rows));
+  const cell = Math.min(BOARD.w / chart.cols, BOARD.h / chart.rows);
   const w = cell * chart.cols;
   const h = cell * chart.rows;
   return {
@@ -87,22 +87,22 @@ function drawIslandsAndChannels(ctx, state, geo) {
           ctx.fillRect(px, py + cell - 4, cell + 1, 3);
         }
       } else {
-        ctx.fillStyle = speckle(x, y) > 0.5 ? LAND : LAND_DARK;
+        ctx.fillStyle = LAND;
         ctx.fillRect(px, py, cell + 1, cell + 1);
-        // Hatching dots on land, deterministic per cell.
-        ctx.fillStyle = "rgba(90,64,28,0.35)";
-        const s1 = speckle(x * 3 + 1, y * 5 + 2);
-        const s2 = speckle(x * 7 + 4, y * 3 + 9);
-        ctx.beginPath();
-        ctx.arc(px + 4 + s1 * (cell - 8), py + 4 + s2 * (cell - 8), 1.6, 0, Math.PI * 2);
-        ctx.fill();
+        // One rare faint dot: parchment texture, not checker noise.
+        if (speckle(x * 3 + 1, y * 5 + 2) > 0.86) {
+          ctx.fillStyle = "rgba(90,64,28,0.16)";
+          ctx.beginPath();
+          ctx.arc(px + cell / 2, py + cell / 2, 1.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
       }
     }
   }
   // Coastline: thick brown edge wherever land meets water. This is
   // the maze wall, and it must read at thumbnail size.
-  ctx.strokeStyle = "#6e4f22";
-  ctx.lineWidth = Math.max(3, cell * 0.14);
+  ctx.strokeStyle = "#5a3d16";
+  ctx.lineWidth = Math.max(3.4, cell * 0.16);
   ctx.lineCap = "round";
   for (let y = 0; y < chart.rows; y++) {
     for (let x = 0; x < chart.cols; x++) {
@@ -130,11 +130,11 @@ function drawIslandsAndChannels(ctx, state, geo) {
 function drawCurrentArrows(ctx, state, geo) {
   const sign = state.tide.currentSign;
   ctx.save();
-  ctx.strokeStyle = sign > 0 ? "#0d4a56" : "#c1441e";
+  ctx.strokeStyle = sign > 0 ? "#fff3cf" : "#ff5a2a";
   ctx.fillStyle = ctx.strokeStyle;
   ctx.lineWidth = 3.4;
   ctx.lineCap = "round";
-  ctx.shadowColor = "rgba(255,250,230,0.9)";
+  ctx.shadowColor = "rgba(46,32,14,0.85)";
   ctx.shadowBlur = 3;
   for (const c of state.chart.currents) {
     const center = geo.center(c.x, c.y);
@@ -261,12 +261,16 @@ function drawHarbor(ctx, state, geo, now) {
   ctx.restore();
   // HARBOR label pill, big enough to survive the contact sheet.
   ctx.save();
-  ctx.font = "bold 25px Georgia, serif";
-  const label = "⚓ HARBOR";
+  const open = harborOpen(state.chart.beacons);
+  ctx.font = "bold 22px Georgia, serif";
+  const label = open
+    ? "⚓ HARBOR OPEN"
+    : "🔒 HARBOR needs ◆" + harborNeed(state.chart.beacons.length) +
+      "/" + state.chart.beacons.length;
   const w = ctx.measureText(label).width + 22;
   const lx = Math.min(center.x - w / 2, BOARD.x + BOARD.w - w - 6);
   const ly = center.y - cell * 1.75 < BOARD.y + 6 ? center.y + cell * 0.72 : center.y - cell * 1.75;
-  ctx.fillStyle = HARBOR_RED;
+  ctx.fillStyle = open ? "#1d7a4a" : HARBOR_RED;
   ctx.strokeStyle = "#fff3cf";
   ctx.lineWidth = 2.5;
   ctx.beginPath();
@@ -385,8 +389,49 @@ function drawBanner(ctx, state, now) {
   ctx.restore();
 }
 
+function drawToolRow(ctx, row, y) {
+  const x = PANEL.x + 14;
+  const w = PANEL.w - 28;
+  ctx.fillStyle = row.active ? "#f7e3ac" : "#efe0ba";
+  ctx.strokeStyle = row.active ? "#c47b21" : "rgba(122,92,46,0.55)";
+  ctx.lineWidth = row.active ? 2.4 : 1.4;
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, 34, 8);
+  ctx.fill();
+  ctx.stroke();
+  // Key pill: the button, named.
+  ctx.fillStyle = "#2e200e";
+  ctx.beginPath();
+  ctx.roundRect(x + 7, y + 6, 36, 22, 6);
+  ctx.fill();
+  ctx.fillStyle = "#ffe9b0";
+  ctx.font = "bold 15px Georgia, serif";
+  ctx.textAlign = "center";
+  ctx.fillText(row.key, x + 25, y + 22);
+  // Tool name + what it does.
+  ctx.textAlign = "left";
+  ctx.fillStyle = INK_BROWN;
+  ctx.font = "bold 16px Georgia, serif";
+  ctx.fillText(row.name, x + 52, y + 16);
+  ctx.font = "italic 12.5px Georgia, serif";
+  ctx.fillStyle = "#6e4f22";
+  ctx.fillText(row.effect, x + 52, y + 30);
+  // Count, big, with its unit under it.
+  ctx.textAlign = "right";
+  ctx.fillStyle = row.active ? "#b3402a" : INK_BROWN;
+  ctx.font = "bold 19px Georgia, serif";
+  ctx.fillText(row.count, x + w - 10, y + 17);
+  ctx.font = "bold 11px Georgia, serif";
+  ctx.fillStyle = "#6e4f22";
+  ctx.fillText(row.unit, x + w - 10, y + 30);
+}
+
 function drawPanel(ctx, state) {
   const { chart, tide, inkMap } = state;
+  const lit = litCount(chart.beacons);
+  const need = harborNeed(chart.beacons.length);
+  const open = harborOpen(chart.beacons);
+  const seconds = Math.max(0, Math.ceil(tide.secondsLeft));
   ctx.save();
   ctx.fillStyle = "#f6ecd2";
   ctx.strokeStyle = INK_BROWN;
@@ -397,29 +442,39 @@ function drawPanel(ctx, state) {
   ctx.stroke();
   ctx.textAlign = "center";
   ctx.fillStyle = INK_BROWN;
-  ctx.font = "bold 31px Georgia, serif";
-  ctx.fillText("SLACKWATER CHART", PANEL.x + PANEL.w / 2, PANEL.y + 38);
-  ctx.font = "italic 19px Georgia, serif";
+  ctx.font = "bold 24px Georgia, serif";
+  ctx.fillText("SLACKWATER CHART", PANEL.x + PANEL.w / 2, PANEL.y + 32);
+  ctx.font = "italic 15px Georgia, serif";
   ctx.fillStyle = "#6e4f22";
-  ctx.fillText(chart.spec.name, PANEL.x + PANEL.w / 2, PANEL.y + 64);
+  ctx.fillText(chart.spec.name, PANEL.x + PANEL.w / 2, PANEL.y + 53);
   // Minimap that fills.
   drawMinimap(ctx, chart, inkMap, state.boat, {
-    x: PANEL.x + 26,
-    y: PANEL.y + 76,
-    w: PANEL.w - 52,
-    h: 118,
+    x: PANEL.x + 14,
+    y: PANEL.y + 62,
+    w: PANEL.w - 28,
+    h: 74,
   });
-  ctx.fillStyle = INK_BROWN;
-  ctx.font = "bold 40px Georgia, serif";
+  // Charted share vs tide countdown in raw seconds: urgency is a
+  // number, and it turns red when the gauge is nearly full.
   ctx.textAlign = "left";
-  ctx.fillText(chartPercent(inkMap) + "%", PANEL.x + 24, PANEL.y + 238);
-  ctx.font = "bold 18px Georgia, serif";
-  ctx.fillText("CHARTED", PANEL.x + 112, PANEL.y + 238);
+  ctx.fillStyle = INK_BROWN;
   ctx.font = "bold 38px Georgia, serif";
+  ctx.fillText(chartPercent(inkMap) + "%", PANEL.x + 16, PANEL.y + 176);
+  ctx.font = "bold 12px Georgia, serif";
+  ctx.fillStyle = "#6e4f22";
+  ctx.fillText("CHARTED", PANEL.x + 18, PANEL.y + 192);
   ctx.textAlign = "right";
-  ctx.fillText(formatClock(tide.secondsLeft), PANEL.x + PANEL.w - 26, PANEL.y + 238);
+  ctx.fillStyle = seconds <= 60 ? "#c0271a" : seconds <= 90 ? "#c47b21" : INK_BROWN;
+  ctx.font = "bold 42px Georgia, serif";
+  ctx.fillText(seconds + "s", PANEL.x + PANEL.w - 16, PANEL.y + 176);
+  ctx.font = "bold 12px Georgia, serif";
+  ctx.fillText(
+    tide.anchorHold > 0 ? "TIDE HELD ⚓" : "TIDE LEFT",
+    PANEL.x + PANEL.w - 16,
+    PANEL.y + 192,
+  );
   // Tide gauge: the timer as a filling bar.
-  const gauge = { x: PANEL.x + 26, y: PANEL.y + 252, w: PANEL.w - 52, h: 26 };
+  const gauge = { x: PANEL.x + 14, y: PANEL.y + 198, w: PANEL.w - 28, h: 22 };
   ctx.fillStyle = "#dcc794";
   ctx.strokeStyle = INK_BROWN;
   ctx.lineWidth = 2;
@@ -432,37 +487,67 @@ function drawPanel(ctx, state) {
   ctx.beginPath();
   ctx.roundRect(gauge.x, gauge.y, fillW, gauge.h, 8);
   ctx.fill();
-  ctx.fillStyle = "#fff8e2";
-  ctx.font = "bold 19px Georgia, serif";
+  ctx.fillStyle = tidePercent(tide) < 50 ? INK_BROWN : "#fff8e2";
+  ctx.font = "bold 15px Georgia, serif";
   ctx.textAlign = "center";
-  ctx.fillText("TIDE GAUGE " + tidePercent(tide) + "%", gauge.x + gauge.w / 2, gauge.y + 19);
-  // Counters, big: beacons, steps, ink.
+  ctx.fillText("TIDE GAUGE " + tidePercent(tide) + "%", gauge.x + gauge.w / 2, gauge.y + 16);
+  // Tools header + run counters on one clean line.
+  ctx.textAlign = "left";
   ctx.fillStyle = INK_BROWN;
-  ctx.font = "bold 24px Georgia, serif";
-  ctx.textAlign = "left";
+  ctx.font = "bold 15px Georgia, serif";
+  ctx.fillText("TOOLS", PANEL.x + 16, PANEL.y + 240);
+  ctx.textAlign = "right";
+  ctx.font = "bold 14px Georgia, serif";
+  ctx.fillStyle = "#6e4f22";
   ctx.fillText(
-    "◆ " + litCount(chart.beacons) + "/" + chart.beacons.length + " beacons",
-    PANEL.x + 26,
-    PANEL.y + 312,
+    state.steps + " steps · score " + state.score + " · wrong " + tide.wrongTurns,
+    PANEL.x + PANEL.w - 14,
+    PANEL.y + 240,
   );
-  ctx.textAlign = "right";
-  ctx.fillText(state.steps + " steps", PANEL.x + PANEL.w - 26, PANEL.y + 312);
-  ctx.textAlign = "left";
-  ctx.fillText("INK " + inkMap.amount, PANEL.x + 26, PANEL.y + 346);
-  ctx.textAlign = "right";
-  ctx.fillText("score " + state.score, PANEL.x + PANEL.w - 26, PANEL.y + 346);
-  // Badge: the criterion-2 receipt, as a number.
-  ctx.fillStyle = "#14555c";
+  // The depth, listed: every route-changing tool with its button
+  // and its live count. Nothing here is decoration.
+  const rows = [
+    {
+      key: "E",
+      name: "SLUICE WHEEL",
+      effect: "turns gate · reverses current",
+      count: tide.sluicesTurned + "/" + chart.gates.length,
+      unit: "turned",
+      active: false,
+    },
+    {
+      key: "◆",
+      name: "BEACON KEY",
+      effect: "light beacons · unlocks harbor",
+      count: lit + "/" + chart.beacons.length,
+      unit: "lit",
+      active: false,
+    },
+    {
+      key: "Q",
+      name: "DROP ANCHOR",
+      effect: "holds tide gauge 6s",
+      count: tide.anchorHold > 0 ? Math.ceil(tide.anchorHold) + "s" : "×" + state.anchors,
+      unit: tide.anchorHold > 0 ? "HELD" : "left",
+      active: tide.anchorHold > 0,
+    },
+  ];
+  rows.forEach((row, i) => drawToolRow(ctx, row, PANEL.y + 248 + i * 38));
+  // Exit lock state, impossible to miss.
+  ctx.fillStyle = open ? "#1d7a4a" : "#b3402a";
   ctx.beginPath();
-  ctx.roundRect(PANEL.x + 26, PANEL.y + 356, PANEL.w - 52, 38, 9);
+  ctx.roundRect(PANEL.x + 14, PANEL.y + 364, PANEL.w - 28, 34, 9);
   ctx.fill();
-  ctx.fillStyle = "#ffe9b0";
-  ctx.font = "bold 20px Georgia, serif";
+  ctx.fillStyle = "#fff8e2";
+  ctx.font = "bold 17px Georgia, serif";
   ctx.textAlign = "center";
   ctx.fillText(
-    "SLUICES TURNED " + tide.sluicesTurned + " · WRONG " + tide.wrongTurns,
+    open
+      ? "⚓ HARBOR OPEN ◆" + lit + "/" + chart.beacons.length
+      : "🔒 HARBOR needs ◆" + need + "/" + chart.beacons.length +
+        " · INK " + inkMap.amount,
     PANEL.x + PANEL.w / 2,
-    PANEL.y + 382,
+    PANEL.y + 387,
   );
   ctx.restore();
 }
@@ -474,11 +559,11 @@ function drawFooter(ctx, state) {
   ctx.roundRect(FOOTER.x, FOOTER.y, FOOTER.w, FOOTER.h, 10);
   ctx.fill();
   ctx.fillStyle = "#f2e4c0";
-  ctx.font = "bold 22px Georgia, serif";
+  ctx.font = "bold 18px Georgia, serif";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillText(
-    "3 charts · turn sluices to reverse the current · wrong turn −4 ink · WASD sail · click a sluice wheel or click water to chart a course",
+    "3 charts · E sluice reverses current · Q anchor holds tide 6s · ◆ unlocks harbor · wrong −4 ink · WASD sail · click water = course",
     FOOTER.x + FOOTER.w / 2,
     FOOTER.y + FOOTER.h / 2 + 1,
   );
@@ -508,7 +593,7 @@ function drawEndStamp(ctx, state) {
   ctx.fillStyle = "rgba(246,236,210,0.96)";
   ctx.strokeStyle = INK_BROWN;
   ctx.lineWidth = 3;
-  const box = { x: BOARD.x + BOARD.w / 2 - 250, y: BOARD.y + 212, w: 500, h: 128 };
+  const box = { x: BOARD.x + BOARD.w / 2 - 285, y: BOARD.y + 212, w: 570, h: 128 };
   ctx.beginPath();
   ctx.roundRect(box.x, box.y, box.w, box.h, 12);
   ctx.fill();
@@ -523,19 +608,28 @@ function drawEndStamp(ctx, state) {
     box.x + box.w / 2,
     box.y + 42,
   );
-  ctx.font = "bold 25px Georgia, serif";
+  ctx.font = "bold 24px Georgia, serif";
   ctx.fillText(
     state.steps + " steps · ◆ " + litCount(state.chart.beacons) + "/" +
-      state.chart.beacons.length + " beacons · INK " + state.inkMap.amount + " left",
+      state.chart.beacons.length + " beacons · INK " + state.inkMap.amount +
+      " · ⚓ " + state.anchors + " left",
     box.x + box.w / 2,
-    box.y + 80,
+    box.y + 76,
   );
-  ctx.font = "italic 21px Georgia, serif";
+  ctx.font = "bold 20px Georgia, serif";
+  ctx.fillStyle = "#14555c";
+  ctx.fillText(
+    chartPercent(state.inkMap) + "% charted · " + state.tide.sluicesTurned +
+      " sluices turned · " + state.tide.wrongTurns + " wrong turns · score " + state.score,
+    box.x + box.w / 2,
+    box.y + 102,
+  );
+  ctx.font = "italic 18px Georgia, serif";
   ctx.fillStyle = "#6e4f22";
   ctx.fillText(
     state.phase === "chart-done" ? "Press Enter for the next chart" : "Press R to chart it again",
     box.x + box.w / 2,
-    box.y + 112,
+    box.y + 124,
   );
   ctx.restore();
 }

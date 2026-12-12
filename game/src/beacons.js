@@ -53,6 +53,16 @@ export function litCount(beacons) {
   return beacons.filter((b) => b.lit).length;
 }
 
+// The harbor chain only lifts once all but one beacon are lit:
+// beacons are keys, not just bonuses, so the detour is mandatory.
+export function harborNeed(beaconTotal) {
+  return Math.max(1, beaconTotal - 1);
+}
+
+export function harborOpen(beacons) {
+  return litCount(beacons) >= harborNeed(beacons.length);
+}
+
 // Lighting a beacon pays back the two resources wrong turns burn.
 export function lightBeacon(beacon, inkMap, tide) {
   beacon.lit = true;

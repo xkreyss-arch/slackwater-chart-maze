@@ -1,8 +1,9 @@
 # SLACKWATER CHART
 
-Turn a sluice gate to reverse the current, and ink the water route
-to the harbor lighthouse before the tide gauge fills. A wrong turn
-into a dead channel burns ink.
+Turn a sluice gate to reverse the current, light beacons to unlock
+the harbor, drop anchor to hold the tide, and ink the water route
+home before the tide gauge fills. A wrong turn into a dead channel
+burns ink.
 
 You are the chart-keeper of a small sailing boat in a parchment
 archipelago. The maze is the water: channels wind between islands,
@@ -23,8 +24,12 @@ beacons, ink and score, all in large type on the panel.
 - **Currents** (white arrows) push your hull one extra channel when you
   enter them. After a sluice turn they push the other way — the same
   channel can carry you home or strand you.
-- **Beacons** (gold diamonds in side channels) refill ink and ease the
-  tide back when lit.
+- **Beacons** (gold diamonds in side channels) are the harbor keys:
+  the harbor stays locked until all but one are lit (the panel and
+  the harbor label both show `HARBOR needs ◆x/y`). Lighting one also
+  refills ink and eases the tide back.
+- **Q — drop anchor**: freezes the tide gauge and the currents for
+  6 seconds. Anchor stock is limited per chart (panel: DROP ANCHOR).
 - **Wrong turns cost**: entering a dead-end channel burns 4 ink, and
   sailing itself slowly spends ink. Run out of ink, or let the tide
   gauge fill, and the chart is lost.

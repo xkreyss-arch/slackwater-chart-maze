@@ -14,6 +14,8 @@ export function createTide(spec) {
     currentSign: 1,
     sluicesTurned: 0,
     wrongTurns: 0,
+    // Seconds the dropped anchor still holds the gauge frozen.
+    anchorHold: 0,
     banner: "",
     bannerUntil: 0,
   };
@@ -39,10 +41,28 @@ export function formatClock(seconds) {
   return String(minutes).padStart(2, "0") + ":" + String(rest).padStart(2, "0");
 }
 
+export const ANCHOR_HOLD_SECONDS = 6;
+
 export function advanceTide(tide, dt) {
   tide.elapsed += dt;
+  if (tide.anchorHold > 0) {
+    // Anchor down: the gauge is held, the clock is not. Any time
+    // past the hold spills back onto the gauge.
+    const held = Math.min(tide.anchorHold, dt);
+    tide.anchorHold -= held;
+    dt -= held;
+    if (dt <= 0) return false;
+  }
   tide.secondsLeft = Math.max(0, tide.secondsLeft - dt);
   return tide.secondsLeft <= 0;
+}
+
+// Drop anchor: freeze the tide gauge (and the currents) for a few
+// seconds. Stock is limited per chart, so it is a spent decision.
+export function dropAnchor(tide, now) {
+  tide.anchorHold = ANCHOR_HOLD_SECONDS;
+  showBanner(tide, "ANCHOR DOWN — tide held " + ANCHOR_HOLD_SECONDS + "s", now, 2.4);
+  return tide.anchorHold;
 }
 
 export function showBanner(tide, text, now, seconds) {

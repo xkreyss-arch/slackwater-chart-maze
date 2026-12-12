@@ -76,13 +76,13 @@ export function drawMinimap(ctx, chart, inkMap, boat, box) {
       const px = box.x + x * cellW;
       const py = box.y + y * cellH;
       if (!chart.water.has(cellKey(x, y))) {
-        ctx.fillStyle = "#cdb586";
+        ctx.fillStyle = "#e7cd97";
         ctx.fillRect(px, py, cellW + 0.5, cellH + 0.5);
       } else if (isInked(inkMap, x, y)) {
-        ctx.fillStyle = "#14555c";
+        ctx.fillStyle = "#0a3d5c";
         ctx.fillRect(px, py, cellW + 0.5, cellH + 0.5);
       } else {
-        ctx.fillStyle = "#a8c8bd";
+        ctx.fillStyle = "#4ea39b";
         ctx.fillRect(px, py, cellW + 0.5, cellH + 0.5);
       }
     }

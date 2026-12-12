@@ -9,10 +9,10 @@ import {
 } from "./chart-gen.js";
 import {
   createTide, advanceTide, turnSluiceGate, gateAllows, currentVector,
-  chargeWrongTurn, chargeStepInk, decayGateSpin, showBanner,
+  chargeWrongTurn, chargeStepInk, decayGateSpin, showBanner, dropAnchor,
 } from "./tide.js";
 import { createInkMap, inkCell, inkSoundings, chartPercent } from "./ink-map.js";
-import { placeBeacons, beaconAt, lightBeacon, litCount } from "./beacons.js";
+import { placeBeacons, beaconAt, lightBeacon, litCount, harborNeed, harborOpen } from "./beacons.js";
 import { drawGame, boardGeometry, VIEW_W, VIEW_H } from "./render.js";
 import { bindHelm, nearestGate } from "./input.js";
 import { createChartAudio } from "./audio.js";
@@ -55,6 +55,7 @@ function newRun(levelIndex, seed) {
     },
     steps: 0,
     score: 0,
+    anchors: chart.spec.anchors,
     phase: "play",
     grade: "—",
     hover: null,
@@ -85,6 +86,14 @@ function gradeFor(score) {
 
 function passable(from, to, dir) {
   if (!state.chart.water.has(cellKey(to.x, to.y))) return false;
+  // The harbor chain: no entry until enough beacons are lit.
+  if (
+    to.x === state.chart.harbor.x &&
+    to.y === state.chart.harbor.y &&
+    !harborOpen(state.chart.beacons)
+  ) {
+    return false;
+  }
   if (!gateAllows(gateAt(state.chart, to.x, to.y), dir)) return false;
   if (!gateAllows(gateAt(state.chart, from.x, from.y), dir)) return false;
   return true;
@@ -109,11 +118,15 @@ function onEnterCell(x, y, viaCurrent) {
   const beacon = beaconAt(state.chart.beacons, x, y);
   if (beacon) {
     const reward = lightBeacon(beacon, state.inkMap, state.tide);
+    const lit = litCount(state.chart.beacons);
+    const need = harborNeed(state.chart.beacons.length);
     showBanner(
       state.tide,
-      "BEACON LIT +" + reward.ink + " ink, tide eases " + reward.tide + "s",
+      lit === need
+        ? "HARBOR OPEN — ◆" + lit + "/" + state.chart.beacons.length + " beacons lit"
+        : "BEACON LIT ◆" + lit + "/" + need + " for harbor · +" + reward.ink + " ink",
       nowSeconds(),
-      2.4,
+      2.6,
     );
     audio.beaconLit();
   }
@@ -130,7 +143,7 @@ function onEnterCell(x, y, viaCurrent) {
     loseChart("OUT OF INK — the chart fades");
     return;
   }
-  if (!viaCurrent) {
+  if (!viaCurrent && state.tide.anchorHold <= 0) {
     const cell = currentAtCell(state.chart, x, y);
     const vector = currentVector(state.tide, cell);
     if (vector) {
@@ -156,7 +169,19 @@ function sailStep(dir, viaCurrent) {
     return false;
   }
   if (!passable(from, to, dir)) {
-    showBanner(state.tide, "SLUICE SHUT THAT WAY — click its wheel to turn it", nowSeconds(), 2.2);
+    const harborLocked =
+      to.x === state.chart.harbor.x &&
+      to.y === state.chart.harbor.y &&
+      !harborOpen(state.chart.beacons);
+    showBanner(
+      state.tide,
+      harborLocked
+        ? "HARBOR LOCKED — needs ◆" + harborNeed(state.chart.beacons.length) +
+          "/" + state.chart.beacons.length + " beacons lit"
+        : "SLUICE SHUT THAT WAY — click its wheel to turn it",
+      nowSeconds(),
+      2.4,
+    );
     audio.bumpShore();
     course = [];
     return false;
@@ -170,6 +195,19 @@ function sailStep(dir, viaCurrent) {
   onEnterCell(to.x, to.y, viaCurrent);
   state.score = computeScore();
   return true;
+}
+
+function dropAnchorTool() {
+  if (state.phase !== "play" || state.tide.anchorHold > 0) return;
+  if (state.anchors <= 0) {
+    showBanner(state.tide, "NO ANCHORS LEFT — the tide runs", nowSeconds(), 2.2);
+    audio.bumpShore();
+    return;
+  }
+  state.anchors -= 1;
+  dropAnchor(state.tide, nowSeconds());
+  audio.anchorDrop();
+  course = [];
 }
 
 function turnGate(gate) {
@@ -220,6 +258,10 @@ function startLevel(levelIndex) {
       audio.unlock();
       turnGate(nearestGate(state.chart.gates, state.boat));
     },
+    onDropAnchor() {
+      audio.unlock();
+      dropAnchorTool();
+    },
     onRestart() {
       startLevel(state.chart.levelIndex);
     },
@@ -269,13 +311,15 @@ function presetShot(kind) {
   if (kind === "cover") {
     state = newRun(1, 3475);
     sailAlongSolution(0.52);
-    state.tide.secondsLeft = state.tide.secondsTotal - 83;
-    state.tide.elapsed = 83;
+    state.tide.secondsLeft = 47;
+    state.tide.elapsed = state.tide.secondsTotal - 47;
     state.tide.sluicesTurned = 2;
     state.tide.wrongTurns = 1;
+    state.tide.anchorHold = 4.2;
+    state.anchors = 1;
     state.inkMap.amount = 74;
     state.chart.beacons.forEach((b, i) => { b.lit = i < 3; });
-    state.bannerOverride = "Click a sluice wheel — it reverses the current";
+    state.bannerOverride = "Q drops anchor — tide held 6s";
   } else if (kind === "gate") {
     state = newRun(1, 3475);
     sailAlongSolution(0.38);
@@ -296,6 +340,7 @@ function presetShot(kind) {
     state.tide.elapsed = 121;
     state.inkMap.amount = 58;
     state.chart.beacons.forEach((b, i) => { b.lit = i < 2; });
+    state.anchors = 2;
     state.bannerOverride = "TIDE TURNING — sluices reverse the current";
   } else if (kind === "big") {
     state = newRun(2, 9021);
@@ -306,25 +351,32 @@ function presetShot(kind) {
     state.tide.wrongTurns = 0;
     state.inkMap.amount = 121;
     state.chart.beacons.forEach((b, i) => { b.lit = i < 2; });
-    state.bannerOverride = "Chart III — seven sluices, one harbor";
+    state.bannerOverride = "Chart III — harbor needs ◆5/6 beacons";
   } else if (kind === "win") {
     state = newRun(2, 9021);
     sailAlongSolution(1);
-    for (const cell of state.chart.solution) {
-      inkSoundings(state.inkMap, state.chart, cell.x, cell.y, 2);
+    // A full survey run: branches explored for beacons before the
+    // harbor chain lifted, so almost every channel is inked.
+    const onSolution = new Set(state.chart.solution.map((c) => cellKey(c.x, c.y)));
+    for (const key of state.chart.water) {
+      const [x, y] = key.split(",").map(Number);
+      if (onSolution.has(key) || (x * 7 + y * 13) % 17 !== 0) {
+        inkCell(state.inkMap, x, y, false);
+      }
     }
     state.boat.x = state.chart.harbor.x;
     state.boat.y = state.chart.harbor.y;
     state.boat.px = state.chart.harbor.x;
     state.boat.py = state.chart.harbor.y;
     state.boat.heading = headingFor(1, -0.4);
-    state.tide.elapsed = 161;
-    state.tide.secondsLeft = state.tide.secondsTotal - 161;
+    state.tide.elapsed = 132;
+    state.tide.secondsLeft = state.tide.secondsTotal - 132;
     state.tide.sluicesTurned = 5;
     state.tide.wrongTurns = 2;
-    state.inkMap.amount = 63;
-    state.steps = 148;
-    state.chart.beacons.forEach((b, i) => { b.lit = i < 5; });
+    state.anchors = 1;
+    state.inkMap.amount = 102;
+    state.steps = 164;
+    state.chart.beacons.forEach((b) => { b.lit = true; });
     state.score = computeScore();
     state.grade = gradeFor(state.score);
     state.phase = "won";

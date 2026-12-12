@@ -3,9 +3,9 @@
 // One job: turn a seed + level spec into a solvable chart.
 
 export const CHARTS = [
-  { name: "Chart I: The Shallows", cols: 25, rows: 11, gates: 3, beacons: 4, tideSeconds: 150, ink: 110, seed: 1201 },
-  { name: "Chart II: The Drowning Roads", cols: 29, rows: 13, gates: 5, beacons: 5, tideSeconds: 185, ink: 135, seed: 3475 },
-  { name: "Chart III: The Long Slack", cols: 33, rows: 15, gates: 7, beacons: 6, tideSeconds: 220, ink: 165, seed: 9021 },
+  { name: "Chart I: The Shallows", cols: 25, rows: 11, gates: 3, beacons: 4, anchors: 2, tideSeconds: 150, ink: 110, seed: 1201 },
+  { name: "Chart II: The Drowning Roads", cols: 29, rows: 13, gates: 5, beacons: 5, anchors: 2, tideSeconds: 185, ink: 135, seed: 3475 },
+  { name: "Chart III: The Long Slack", cols: 33, rows: 15, gates: 7, beacons: 6, anchors: 3, tideSeconds: 220, ink: 165, seed: 9021 },
 ];
 
 export const DIRS = [

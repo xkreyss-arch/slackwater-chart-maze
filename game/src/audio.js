@@ -80,6 +80,10 @@ export function createChartAudio() {
       tone(880, 0.35, "sine", 0.2);
       setTimeout(() => tone(1318, 0.45, "sine", 0.16), 110);
     },
+    anchorDrop() {
+      tone(180, 0.4, "triangle", 0.2, 70);
+      noiseBurst(0.35, 480, 0.16);
+    },
     wrongTurn() {
       tone(196, 0.3, "triangle", 0.16, 147);
     },
