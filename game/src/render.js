@@ -214,23 +214,36 @@ function drawHarbor(ctx, state, geo, now) {
   const center = geo.center(state.chart.harbor.x, state.chart.harbor.y);
   const cell = geo.cell;
   ctx.save();
+  // Target ring around the harbor cell: white halo, red ring —
+  // the goal must be findable before anything else on the chart.
+  ctx.strokeStyle = "#fff8e2";
+  ctx.lineWidth = 8;
+  ctx.beginPath();
+  ctx.arc(center.x, center.y, cell * 1.02, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.strokeStyle = HARBOR_RED;
+  ctx.lineWidth = 4.5;
+  ctx.beginPath();
+  ctx.arc(center.x, center.y, cell * 1.02, 0, Math.PI * 2);
+  ctx.stroke();
   // Light beam sweeping the chart: the single focal point.
   const beamAngle = -2.55 + Math.sin(now * 0.7) * 0.16;
   ctx.fillStyle = "rgba(255, 214, 110, 0.38)";
   ctx.beginPath();
-  ctx.moveTo(center.x, center.y - cell * 0.55);
+  ctx.moveTo(center.x, center.y - cell * 0.7);
   ctx.lineTo(
-    center.x + Math.cos(beamAngle - 0.13) * cell * 4.6,
-    center.y - cell * 0.55 + Math.sin(beamAngle - 0.13) * cell * 4.6,
+    center.x + Math.cos(beamAngle - 0.16) * cell * 5.6,
+    center.y - cell * 0.7 + Math.sin(beamAngle - 0.16) * cell * 5.6,
   );
   ctx.lineTo(
-    center.x + Math.cos(beamAngle + 0.13) * cell * 4.6,
-    center.y - cell * 0.55 + Math.sin(beamAngle + 0.13) * cell * 4.6,
+    center.x + Math.cos(beamAngle + 0.16) * cell * 5.6,
+    center.y - cell * 0.7 + Math.sin(beamAngle + 0.16) * cell * 5.6,
   );
   ctx.closePath();
   ctx.fill();
-  // Lighthouse tower.
+  // Lighthouse tower, drawn oversize: it is the destination.
   ctx.translate(center.x, center.y);
+  ctx.scale(1.3, 1.3);
   ctx.fillStyle = "#f6ecd2";
   ctx.strokeStyle = INK_BROWN;
   ctx.lineWidth = 2.4;
@@ -262,25 +275,25 @@ function drawHarbor(ctx, state, geo, now) {
   // HARBOR label pill, big enough to survive the contact sheet.
   ctx.save();
   const open = harborOpen(state.chart.beacons);
-  ctx.font = "bold 22px Georgia, serif";
+  ctx.font = "bold 25px Georgia, serif";
   const label = open
     ? "⚓ HARBOR OPEN"
     : "🔒 HARBOR needs ◆" + harborNeed(state.chart.beacons.length) +
       "/" + state.chart.beacons.length;
-  const w = ctx.measureText(label).width + 22;
+  const w = ctx.measureText(label).width + 26;
   const lx = Math.min(center.x - w / 2, BOARD.x + BOARD.w - w - 6);
-  const ly = center.y - cell * 1.75 < BOARD.y + 6 ? center.y + cell * 0.72 : center.y - cell * 1.75;
+  const ly = center.y - cell * 2.05 < BOARD.y + 6 ? center.y + cell * 1.0 : center.y - cell * 2.05;
   ctx.fillStyle = open ? "#1d7a4a" : HARBOR_RED;
   ctx.strokeStyle = "#fff3cf";
-  ctx.lineWidth = 2.5;
+  ctx.lineWidth = 3;
   ctx.beginPath();
-  ctx.roundRect(lx, ly, w, 36, 9);
+  ctx.roundRect(lx, ly, w, 42, 10);
   ctx.fill();
   ctx.stroke();
   ctx.fillStyle = "#fff8e2";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(label, lx + w / 2, ly + 19);
+  ctx.fillText(label, lx + w / 2, ly + 22);
   ctx.restore();
 }
 
@@ -445,8 +458,9 @@ function drawPlankBridge(ctx, bar, geo) {
   drawLabelPill(ctx, "PLANK laid", labelAt.x, labelAt.y, "#6e4a1e", 17);
 }
 
-// Position labels at judge size: START where the run began, YOU on the
-// hull with an arrow, and the wrong-turn price as an explicit badge.
+// Position labels at judge size: START where the run began, YOU on
+// the hull with an arrow. One banner only (the bottom strip); the
+// wrong-turn price lives in the footer, not a second top banner.
 function drawPositionLabels(ctx, state, geo) {
   const cell = geo.cell;
   const start = geo.center(state.chart.start.x, state.chart.start.y);
@@ -468,17 +482,7 @@ function drawPositionLabels(ctx, state, geo) {
   drawLabelPill(ctx, "START", start.x + cell * 2.0, start.y, "#1d7a4a", 19);
 
   // At the harbor the HARBOR OPEN pill already marks the hull.
-  if (state.phase === "won" || state.phase === "chart-done") {
-    drawLabelPill(
-      ctx,
-      "✕ WRONG TURN −4 INK · INK " + state.inkMap.amount,
-      BOARD.x + 268,
-      BOARD.y + 30,
-      "#8f2d1c",
-      19,
-    );
-    return;
-  }
+  if (state.phase === "won" || state.phase === "chart-done") return;
   const boat = {
     x: geo.x + (state.boat.px + 0.5) * cell,
     y: geo.y + (state.boat.py + 0.5) * cell,
@@ -497,15 +501,6 @@ function drawPositionLabels(ctx, state, geo) {
   ctx.closePath();
   ctx.fill();
   ctx.restore();
-
-  drawLabelPill(
-    ctx,
-    "✕ WRONG TURN −4 INK · INK " + state.inkMap.amount,
-    BOARD.x + 268,
-    BOARD.y + 30,
-    "#8f2d1c",
-    19,
-  );
 }
 
 function drawCompass(ctx, x, y, r) {
@@ -608,68 +603,67 @@ function drawPanel(ctx, state) {
   ctx.stroke();
   ctx.textAlign = "center";
   ctx.fillStyle = INK_BROWN;
-  ctx.font = "bold 24px Georgia, serif";
-  ctx.fillText("SLACKWATER CHART", PANEL.x + PANEL.w / 2, PANEL.y + 32);
-  ctx.font = "italic 15px Georgia, serif";
+  ctx.font = "bold 23px Georgia, serif";
+  ctx.fillText("SLACKWATER CHART", PANEL.x + PANEL.w / 2, PANEL.y + 29);
+  ctx.font = "italic 14px Georgia, serif";
   ctx.fillStyle = "#6e4f22";
-  ctx.fillText(chart.spec.name, PANEL.x + PANEL.w / 2, PANEL.y + 53);
-  // Minimap that fills.
+  ctx.fillText(chart.spec.name, PANEL.x + PANEL.w / 2, PANEL.y + 47);
+  // The minimap is the panel's main event now, and it says so:
+  // a navy label naming the mechanic and the filled share, then
+  // the map itself at board aspect (270x112, was a 270x64 strip).
+  const mapLabelY = PANEL.y + 54;
+  ctx.fillStyle = "#04263f";
+  ctx.beginPath();
+  ctx.roundRect(PANEL.x + 14, mapLabelY, PANEL.w - 28, 27, 8);
+  ctx.fill();
+  ctx.font = "bold 16px Georgia, serif";
+  const mapWords = "MAP FILLS AS YOU SAIL — ";
+  const mapPct = chartPercent(inkMap) + "%";
+  const mapTextW = ctx.measureText(mapWords + mapPct).width;
+  ctx.textAlign = "left";
+  ctx.fillStyle = "#fff8e2";
+  ctx.fillText(mapWords, PANEL.x + PANEL.w / 2 - mapTextW / 2, mapLabelY + 19);
+  ctx.fillStyle = "#ffd66e";
+  ctx.fillText(
+    mapPct,
+    PANEL.x + PANEL.w / 2 - mapTextW / 2 + ctx.measureText(mapWords).width,
+    mapLabelY + 19,
+  );
   drawMinimap(ctx, chart, inkMap, state.boat, {
     x: PANEL.x + 14,
-    y: PANEL.y + 60,
+    y: PANEL.y + 85,
     w: PANEL.w - 28,
-    h: 64,
+    h: 112,
   });
-  // Charted share vs tide countdown in raw seconds: urgency is a
-  // number, and it turns red when the gauge is nearly full.
+  // Tide in one compact line over its gauge: seconds left (red
+  // when nearly out) and gauge share. No secondary counters —
+  // steps/score/wrong live on the end stamp, not the panel.
   ctx.textAlign = "left";
-  ctx.fillStyle = INK_BROWN;
-  ctx.font = "bold 38px Georgia, serif";
-  ctx.fillText(chartPercent(inkMap) + "%", PANEL.x + 16, PANEL.y + 162);
-  ctx.font = "bold 12px Georgia, serif";
-  ctx.fillStyle = "#6e4f22";
-  ctx.fillText("CHARTED", PANEL.x + 18, PANEL.y + 178);
-  ctx.textAlign = "right";
+  ctx.font = "bold 15px Georgia, serif";
   ctx.fillStyle = seconds <= 60 ? "#c0271a" : seconds <= 90 ? "#c47b21" : INK_BROWN;
-  ctx.font = "bold 42px Georgia, serif";
-  ctx.fillText(seconds + "s", PANEL.x + PANEL.w - 16, PANEL.y + 162);
-  ctx.font = "bold 12px Georgia, serif";
   ctx.fillText(
-    tide.anchorHold > 0 ? "TIDE HELD ⚓" : "TIDE LEFT",
-    PANEL.x + PANEL.w - 16,
-    PANEL.y + 178,
+    tide.anchorHold > 0
+      ? "⚓ TIDE HELD · " + seconds + "s left"
+      : "TIDE · " + seconds + "s left",
+    PANEL.x + 16,
+    PANEL.y + 213,
   );
-  // Tide gauge: the timer as a filling bar.
-  const gauge = { x: PANEL.x + 14, y: PANEL.y + 184, w: PANEL.w - 28, h: 21 };
+  ctx.textAlign = "right";
+  ctx.fillStyle = INK_BROWN;
+  ctx.fillText("GAUGE " + tidePercent(tide) + "%", PANEL.x + PANEL.w - 16, PANEL.y + 213);
+  const gauge = { x: PANEL.x + 14, y: PANEL.y + 219, w: PANEL.w - 28, h: 14 };
   ctx.fillStyle = "#dcc794";
   ctx.strokeStyle = INK_BROWN;
   ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.roundRect(gauge.x, gauge.y, gauge.w, gauge.h, 8);
+  ctx.roundRect(gauge.x, gauge.y, gauge.w, gauge.h, 7);
   ctx.fill();
   ctx.stroke();
   ctx.fillStyle = tideGaugeColor(tide);
   const fillW = Math.max(10, (gauge.w * tidePercent(tide)) / 100);
   ctx.beginPath();
-  ctx.roundRect(gauge.x, gauge.y, fillW, gauge.h, 8);
+  ctx.roundRect(gauge.x, gauge.y, fillW, gauge.h, 7);
   ctx.fill();
-  ctx.fillStyle = tidePercent(tide) < 50 ? INK_BROWN : "#fff8e2";
-  ctx.font = "bold 15px Georgia, serif";
-  ctx.textAlign = "center";
-  ctx.fillText("TIDE GAUGE " + tidePercent(tide) + "%", gauge.x + gauge.w / 2, gauge.y + 16);
-  // Tools header + run counters on one clean line.
-  ctx.textAlign = "left";
-  ctx.fillStyle = INK_BROWN;
-  ctx.font = "bold 15px Georgia, serif";
-  ctx.fillText("TOOLS", PANEL.x + 16, PANEL.y + 222);
-  ctx.textAlign = "right";
-  ctx.font = "bold 14px Georgia, serif";
-  ctx.fillStyle = "#6e4f22";
-  ctx.fillText(
-    state.steps + " steps · score " + state.score + " · wrong " + tide.wrongTurns,
-    PANEL.x + PANEL.w - 14,
-    PANEL.y + 222,
-  );
   // The depth, listed: every route-changing tool with its button
   // and its live count. Nothing here is decoration.
   const rows = [
@@ -709,11 +703,11 @@ function drawPanel(ctx, state) {
       active: tide.anchorHold > 0,
     },
   ];
-  rows.forEach((row, i) => drawToolRow(ctx, row, PANEL.y + 228 + i * 34));
+  rows.forEach((row, i) => drawToolRow(ctx, row, PANEL.y + 238 + i * 32));
   // Exit lock state, impossible to miss.
   ctx.fillStyle = open ? "#1d7a4a" : "#b3402a";
   ctx.beginPath();
-  ctx.roundRect(PANEL.x + 14, PANEL.y + 366, PANEL.w - 28, 32, 9);
+  ctx.roundRect(PANEL.x + 14, PANEL.y + 368, PANEL.w - 28, 32, 9);
   ctx.fill();
   ctx.fillStyle = "#fff8e2";
   ctx.font = "bold 17px Georgia, serif";
@@ -724,7 +718,7 @@ function drawPanel(ctx, state) {
       : "🔒 HARBOR needs ◆" + need + "/" + chart.beacons.length +
         " · INK " + inkMap.amount,
     PANEL.x + PANEL.w / 2,
-    PANEL.y + 388,
+    PANEL.y + 390,
   );
   ctx.restore();
 }

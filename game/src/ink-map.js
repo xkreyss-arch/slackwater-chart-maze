@@ -63,8 +63,36 @@ export function isInked(inkMap, x, y) {
   return inkMap.inked.has(cellKey(x, y));
 }
 
-// Draw the panel minimap: whole archipelago faint, inked water dark,
-// boat and harbor plotted. The filled share is the point.
+// Small named tag beside a minimap marker, kept inside the box:
+// the tag flips to whichever side of the marker has room.
+function drawMarkerTag(ctx, box, mx, my, text, bg, yOffset) {
+  ctx.save();
+  ctx.font = "bold 11px Georgia, serif";
+  const w = ctx.measureText(text).width + 12;
+  const h = 17;
+  let x = mx + 11;
+  if (x + w > box.x + box.w - 3) x = mx - 11 - w;
+  x = Math.max(box.x + 3, Math.min(x, box.x + box.w - w - 3));
+  const y = Math.max(box.y + 3, Math.min(my + (yOffset || 0) - h / 2, box.y + box.h - h - 3));
+  ctx.fillStyle = bg;
+  ctx.strokeStyle = "#fff8e2";
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, 6);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = "#fff8e2";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(text, x + w / 2, y + h / 2 + 0.5);
+  ctx.restore();
+}
+
+// Draw the panel minimap, big enough to read as a map in its own
+// right: uncharted water a pale sketch, charted water filled in
+// near-black navy ink, so the filled share is unmistakable at a
+// glance. YOU is a red dot with a red tag; HARBOR is a red anchor
+// badge with its own tag. The filled share is the point.
 export function drawMinimap(ctx, chart, inkMap, boat, box) {
   const cellW = box.w / chart.cols;
   const cellH = box.h / chart.rows;
@@ -76,42 +104,62 @@ export function drawMinimap(ctx, chart, inkMap, boat, box) {
       const px = box.x + x * cellW;
       const py = box.y + y * cellH;
       if (!chart.water.has(cellKey(x, y))) {
-        ctx.fillStyle = "#e7cd97";
+        ctx.fillStyle = "#dbb978";
         ctx.fillRect(px, py, cellW + 0.5, cellH + 0.5);
       } else if (isInked(inkMap, x, y)) {
-        ctx.fillStyle = "#0a3d5c";
+        // Charted: solid, pekat navy — the ink that proves the run.
+        ctx.fillStyle = "#04263f";
         ctx.fillRect(px, py, cellW + 0.5, cellH + 0.5);
       } else {
-        ctx.fillStyle = "#4ea39b";
+        // Not yet sailed: pale ghost-teal sketch, clearly unfilled.
+        ctx.fillStyle = "#a9cfc0";
         ctx.fillRect(px, py, cellW + 0.5, cellH + 0.5);
       }
     }
   }
-  ctx.strokeStyle = "#7a5c2e";
-  ctx.lineWidth = 2;
+  ctx.strokeStyle = "#5a3d16";
+  ctx.lineWidth = 3;
   ctx.strokeRect(box.x, box.y, box.w, box.h);
-  // Harbor marker: a red ring that survives shrinking.
   const hx = box.x + (chart.harbor.x + 0.5) * cellW;
   const hy = box.y + (chart.harbor.y + 0.5) * cellH;
-  ctx.strokeStyle = "#b3402a";
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.arc(hx, hy, Math.max(5, cellW * 0.55), 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.fillStyle = "#b3402a";
-  ctx.beginPath();
-  ctx.arc(hx, hy, 2.6, 0, Math.PI * 2);
-  ctx.fill();
-  // Boat marker.
   const bx = box.x + (boat.x + 0.5) * cellW;
   const by = box.y + (boat.y + 0.5) * cellH;
-  ctx.fillStyle = "#f4e3b2";
-  ctx.strokeStyle = "#4a3418";
-  ctx.lineWidth = 1.6;
+  const together = Math.abs(bx - hx) < 20 && Math.abs(by - hy) < 20;
+  // HARBOR anchor badge: red disc, white ring, white anchor glyph.
+  ctx.fillStyle = "#fff8e2";
   ctx.beginPath();
-  ctx.arc(bx, by, Math.max(4, cellW * 0.45), 0, Math.PI * 2);
+  ctx.arc(hx, hy, 11.5, 0, Math.PI * 2);
   ctx.fill();
-  ctx.stroke();
+  ctx.fillStyle = "#b3402a";
+  ctx.beginPath();
+  ctx.arc(hx, hy, 9.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#fff8e2";
+  ctx.font = "bold 13px Georgia, serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText("⚓", hx, hy + 0.5);
+  drawMarkerTag(ctx, box, hx, hy, "HARBOR", "#8f2d1c");
+  // YOU: solid red dot in a white ring, with a red tag. At the
+  // harbor the anchor badge stays on top and only the tag shows,
+  // flipped to the opposite side so both names stay readable.
+  if (!together) {
+    ctx.fillStyle = "#fff8e2";
+    ctx.beginPath();
+    ctx.arc(bx, by, 9, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#d42a1e";
+    ctx.beginPath();
+    ctx.arc(bx, by, 7, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#fff8e2";
+    ctx.beginPath();
+    ctx.arc(bx, by, 2.2, 0, Math.PI * 2);
+    ctx.fill();
+    drawMarkerTag(ctx, box, bx, by, "YOU", "#d42a1e");
+  } else {
+    drawMarkerTag(ctx, box, hx - 26, hy, "YOU", "#d42a1e", 25);
+  }
   ctx.restore();
 }
 
