@@ -538,7 +538,7 @@ function drawPlankBridge(ctx, bar, geo) {
   const labelAt = bar.axis === "ns"
     ? { x: center.x + cell * 2.1, y: center.y }
     : { x: center.x, y: center.y - cell * 1.05 };
-  drawLabelPill(ctx, "PLANK laid · B lift", labelAt.x, labelAt.y, "#6e4a1e", 17);
+  drawLabelPill(ctx, "PLANK laid", labelAt.x, labelAt.y, "#6e4a1e", 17);
 }
 
 // A sluice-cut canal: bright new water with gold banks through the
@@ -706,7 +706,7 @@ function drawToolRow(ctx, row, y) {
   // Tool name alone on the row, centered vertically.
   ctx.textAlign = "left";
   ctx.fillStyle = INK_BROWN;
-  ctx.font = "bold " + (row.name.length > 13 ? 15 : 17) + "px Georgia, serif";
+  ctx.font = "bold 17px Georgia, serif";
   ctx.fillText(row.name, x + 52, y + 14);
   // Count, big, with its unit beside it on the same line.
   ctx.textAlign = "right";
@@ -925,16 +925,16 @@ function drawPanel(ctx, state) {
   const rows = [
     {
       key: "E",
-      name: "SLUICE CANAL",
-      effect: "cuts new canal · reverses current",
+      name: "SLUICE WHEEL",
+      effect: "turns gate · reverses current",
       count: tide.sluicesTurned + "/" + chart.gates.length,
       unit: "turned",
       active: false,
     },
     {
       key: "B",
-      name: "MOVABLE PLANK",
-      effect: "lay, lift & relay plank shortcut",
+      name: "PLANK BRIDGE",
+      effect: "lay plank · opens shortcut",
       count: "×" + state.planks,
       unit: (chart.sandbars || []).filter((b) => b.laid).length + " laid",
       active: (chart.sandbars || []).some(
@@ -989,7 +989,7 @@ function drawFooter(ctx, state) {
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillText(
-    "3 charts · B plank lay/lift/move · E sluice cuts canal · Q anchor 6s · ◆ harbor · WRONG TURN −4 INK · WASD sail",
+    "3 charts · B plank bridges sandbar · E sluice reverses current · Q anchor 6s · ◆ unlocks harbor · WRONG TURN −4 INK · WASD sail",
     FOOTER.x + FOOTER.w / 2,
     FOOTER.y + FOOTER.h / 2 + 1,
   );
