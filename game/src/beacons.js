@@ -84,6 +84,11 @@ export function drawBeacon(ctx, beacon, center, cell, now) {
     ctx.arc(0, 0, cell * 0.62, 0, Math.PI * 2);
     ctx.fill();
   }
+  ctx.strokeStyle = "rgba(255,248,226,0.95)";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(0, 0, cell * 0.44, 0, Math.PI * 2);
+  ctx.stroke();
   ctx.fillStyle = beacon.lit ? "#f0b43c" : "#8a6a34";
   ctx.strokeStyle = "#4a3418";
   ctx.lineWidth = 2;

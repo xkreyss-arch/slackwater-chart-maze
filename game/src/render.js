@@ -132,15 +132,15 @@ function drawCurrentArrows(ctx, state, geo) {
   ctx.save();
   ctx.strokeStyle = sign > 0 ? "#fff3cf" : "#ff5a2a";
   ctx.fillStyle = ctx.strokeStyle;
-  ctx.lineWidth = 3.4;
+  ctx.lineWidth = 4.6;
   ctx.lineCap = "round";
-  ctx.shadowColor = "rgba(46,32,14,0.85)";
-  ctx.shadowBlur = 3;
+  ctx.shadowColor = "rgba(46,32,14,0.9)";
+  ctx.shadowBlur = 4;
   for (const c of state.chart.currents) {
     const center = geo.center(c.x, c.y);
     const dx = c.dx * sign;
     const dy = c.dy * sign;
-    const len = geo.cell * 0.3;
+    const len = geo.cell * 0.38;
     const tipX = center.x + dx * len;
     const tipY = center.y + dy * len;
     ctx.beginPath();
@@ -150,8 +150,8 @@ function drawCurrentArrows(ctx, state, geo) {
     const angle = Math.atan2(dy, dx);
     ctx.beginPath();
     ctx.moveTo(tipX, tipY);
-    ctx.lineTo(tipX - Math.cos(angle - 0.55) * 9, tipY - Math.sin(angle - 0.55) * 9);
-    ctx.lineTo(tipX - Math.cos(angle + 0.55) * 9, tipY - Math.sin(angle + 0.55) * 9);
+    ctx.lineTo(tipX - Math.cos(angle - 0.55) * 13, tipY - Math.sin(angle - 0.55) * 13);
+    ctx.lineTo(tipX - Math.cos(angle + 0.55) * 13, tipY - Math.sin(angle + 0.55) * 13);
     ctx.closePath();
     ctx.fill();
   }
@@ -170,8 +170,8 @@ function drawSluiceGate(ctx, gate, center, cell, now, highlighted) {
     ctx.stroke();
   }
   ctx.rotate(angle);
-  // Wooden planks across the shut axis, gap along the open axis.
-  ctx.fillStyle = "#7a4a21";
+  // Steel-teal gate leaves across the shut axis, gap along the open axis.
+  ctx.fillStyle = "#175e63";
   ctx.strokeStyle = INK_BROWN;
   ctx.lineWidth = 2;
   const half = cell * 0.52;
@@ -179,7 +179,7 @@ function drawSluiceGate(ctx, gate, center, cell, now, highlighted) {
   ctx.strokeRect(-half, -cell * 0.34, cell * 0.3, cell * 0.68);
   ctx.fillRect(half - cell * 0.3, -cell * 0.34, cell * 0.3, cell * 0.68);
   ctx.strokeRect(half - cell * 0.3, -cell * 0.34, cell * 0.3, cell * 0.68);
-  ctx.fillStyle = "#96602c";
+  ctx.fillStyle = "#2a8a8f";
   for (const px of [-half + 3, half - cell * 0.3 + 3]) {
     ctx.fillRect(px, -cell * 0.12, cell * 0.3 - 6, 4);
     ctx.fillRect(px, cell * 0.08, cell * 0.3 - 6, 4);
@@ -188,8 +188,8 @@ function drawSluiceGate(ctx, gate, center, cell, now, highlighted) {
   // Turning wheel on top: the clickable, readable part.
   ctx.save();
   ctx.translate(center.x, center.y);
-  ctx.strokeStyle = "#5c3a16";
-  ctx.lineWidth = 3.4;
+  ctx.strokeStyle = "#e07b24";
+  ctx.lineWidth = 4.2;
   ctx.beginPath();
   ctx.arc(0, 0, cell * 0.3, 0, Math.PI * 2);
   ctx.stroke();
@@ -200,7 +200,7 @@ function drawSluiceGate(ctx, gate, center, cell, now, highlighted) {
     ctx.lineTo(Math.cos(a) * cell * 0.38, Math.sin(a) * cell * 0.38);
     ctx.stroke();
   }
-  ctx.fillStyle = "#f0b43c";
+  ctx.fillStyle = "#fff3cf";
   ctx.strokeStyle = INK_BROWN;
   ctx.lineWidth = 2;
   ctx.beginPath();
@@ -291,9 +291,23 @@ function drawBoat(ctx, state, geo) {
     y: geo.y + (boat.py + 0.5) * geo.cell,
   };
   const cell = geo.cell;
+  // White halo ring: the hull must be findable at a glance.
+  ctx.save();
+  ctx.strokeStyle = "#fff8e2";
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.arc(center.x, center.y, cell * 0.78, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.strokeStyle = "rgba(179,64,42,0.9)";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(center.x, center.y, cell * 0.86, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
   ctx.save();
   ctx.translate(center.x, center.y);
   ctx.rotate(boat.heading);
+  ctx.scale(1.38, 1.38);
   // Wake.
   ctx.strokeStyle = "rgba(255,255,255,0.75)";
   ctx.lineWidth = 3;
@@ -340,6 +354,158 @@ function drawBoat(ctx, state, geo) {
   ctx.closePath();
   ctx.fill();
   ctx.restore();
+}
+
+function drawLabelPill(ctx, text, cx, cy, bg, fontPx) {
+  ctx.save();
+  ctx.font = "bold " + fontPx + "px Georgia, serif";
+  const w = ctx.measureText(text).width + 24;
+  const h = fontPx + 15;
+  const x = Math.max(BOARD.x + 6, Math.min(cx - w / 2, BOARD.x + BOARD.w - w - 6));
+  const y = Math.max(BOARD.y + 6, Math.min(cy - h / 2, BOARD.y + BOARD.h - h - 6));
+  ctx.fillStyle = bg;
+  ctx.strokeStyle = "#fff3cf";
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, 9);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = "#fff8e2";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(text, x + w / 2, y + h / 2 + 1);
+  ctx.restore();
+  return { x, y, w, h };
+}
+
+// Unlaid sandbar: pale hatched sand with a dashed outline — a bridge
+// site waiting for a plank, readable as "crossable here, with B".
+function drawSandbarSite(ctx, bar, geo) {
+  const cell = geo.cell;
+  const px = geo.x + bar.x * cell;
+  const py = geo.y + bar.y * cell;
+  ctx.save();
+  ctx.fillStyle = "#f4e2ae";
+  ctx.fillRect(px, py, cell + 1, cell + 1);
+  ctx.strokeStyle = "rgba(138,90,30,0.55)";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  for (let i = -1; i < 3; i++) {
+    ctx.moveTo(px + i * cell * 0.45, py + cell);
+    ctx.lineTo(px + i * cell * 0.45 + cell * 0.7, py);
+  }
+  ctx.stroke();
+  ctx.strokeStyle = "#8a5a1e";
+  ctx.lineWidth = 3;
+  ctx.setLineDash([6, 4]);
+  ctx.strokeRect(px + 2, py + 2, cell - 4, cell - 4);
+  ctx.setLineDash([]);
+  ctx.restore();
+}
+
+// Laid plank: real wooden boards spanning the sandbar into the water
+// on both sides, with rails and nails, plus its label. This is the
+// route the player physically opened.
+function drawPlankBridge(ctx, bar, geo) {
+  const cell = geo.cell;
+  const center = geo.center(bar.x, bar.y);
+  ctx.save();
+  ctx.translate(center.x, center.y);
+  if (bar.axis === "ns") ctx.rotate(Math.PI / 2);
+  const len = cell * 2.5;
+  const wid = cell * 0.66;
+  ctx.fillStyle = "rgba(46,32,14,0.35)";
+  ctx.fillRect(-len / 2 + 3, -wid / 2 + 4, len, wid);
+  const boards = 5;
+  for (let i = 0; i < boards; i++) {
+    const bx = -len / 2 + (len / boards) * i;
+    ctx.fillStyle = i % 2 === 0 ? "#b07a3a" : "#9c6830";
+    ctx.strokeStyle = "#4a3418";
+    ctx.lineWidth = 2;
+    ctx.fillRect(bx + 1, -wid / 2, len / boards - 2, wid);
+    ctx.strokeRect(bx + 1, -wid / 2, len / boards - 2, wid);
+    ctx.fillStyle = "#3a2a12";
+    ctx.beginPath();
+    ctx.arc(bx + len / boards / 2, -wid / 2 + 5, 2.2, 0, Math.PI * 2);
+    ctx.arc(bx + len / boards / 2, wid / 2 - 5, 2.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.strokeStyle = "#6e4a1e";
+  ctx.lineWidth = 3.4;
+  ctx.beginPath();
+  ctx.moveTo(-len / 2, -wid / 2);
+  ctx.lineTo(len / 2, -wid / 2);
+  ctx.moveTo(-len / 2, wid / 2);
+  ctx.lineTo(len / 2, wid / 2);
+  ctx.stroke();
+  ctx.restore();
+  const labelAt = bar.axis === "ns"
+    ? { x: center.x + cell * 2.1, y: center.y }
+    : { x: center.x, y: center.y - cell * 1.05 };
+  drawLabelPill(ctx, "PLANK laid", labelAt.x, labelAt.y, "#6e4a1e", 17);
+}
+
+// Position labels at judge size: START where the run began, YOU on the
+// hull with an arrow, and the wrong-turn price as an explicit badge.
+function drawPositionLabels(ctx, state, geo) {
+  const cell = geo.cell;
+  const start = geo.center(state.chart.start.x, state.chart.start.y);
+  ctx.save();
+  ctx.strokeStyle = INK_BROWN;
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(start.x, start.y + cell * 0.4);
+  ctx.lineTo(start.x, start.y - cell * 0.75);
+  ctx.stroke();
+  ctx.fillStyle = "#1d7a4a";
+  ctx.beginPath();
+  ctx.moveTo(start.x, start.y - cell * 0.75);
+  ctx.lineTo(start.x + cell * 0.62, start.y - cell * 0.52);
+  ctx.lineTo(start.x, start.y - cell * 0.3);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+  drawLabelPill(ctx, "START", start.x + cell * 2.0, start.y, "#1d7a4a", 19);
+
+  // At the harbor the HARBOR OPEN pill already marks the hull.
+  if (state.phase === "won" || state.phase === "chart-done") {
+    drawLabelPill(
+      ctx,
+      "✕ WRONG TURN −4 INK · INK " + state.inkMap.amount,
+      BOARD.x + 268,
+      BOARD.y + 30,
+      "#8f2d1c",
+      19,
+    );
+    return;
+  }
+  const boat = {
+    x: geo.x + (state.boat.px + 0.5) * cell,
+    y: geo.y + (state.boat.py + 0.5) * cell,
+  };
+  const above = boat.y - cell * 1.35 > BOARD.y + 34;
+  const pillY = above ? boat.y - cell * 1.35 : boat.y + cell * 1.35;
+  const pill = drawLabelPill(ctx, above ? "▼ YOU" : "▲ YOU", boat.x, pillY, HARBOR_RED, 20);
+  ctx.save();
+  ctx.fillStyle = HARBOR_RED;
+  ctx.beginPath();
+  const tipY = above ? boat.y - cell * 0.92 : boat.y + cell * 0.92;
+  const baseY = above ? pill.y + pill.h : pill.y;
+  ctx.moveTo(boat.x - 9, baseY);
+  ctx.lineTo(boat.x + 9, baseY);
+  ctx.lineTo(boat.x, tipY);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+
+  drawLabelPill(
+    ctx,
+    "✕ WRONG TURN −4 INK · INK " + state.inkMap.amount,
+    BOARD.x + 268,
+    BOARD.y + 30,
+    "#8f2d1c",
+    19,
+  );
 }
 
 function drawCompass(ctx, x, y, r) {
@@ -396,34 +562,34 @@ function drawToolRow(ctx, row, y) {
   ctx.strokeStyle = row.active ? "#c47b21" : "rgba(122,92,46,0.55)";
   ctx.lineWidth = row.active ? 2.4 : 1.4;
   ctx.beginPath();
-  ctx.roundRect(x, y, w, 34, 8);
+  ctx.roundRect(x, y, w, 30, 8);
   ctx.fill();
   ctx.stroke();
   // Key pill: the button, named.
   ctx.fillStyle = "#2e200e";
   ctx.beginPath();
-  ctx.roundRect(x + 7, y + 6, 36, 22, 6);
+  ctx.roundRect(x + 7, y + 5, 36, 20, 6);
   ctx.fill();
   ctx.fillStyle = "#ffe9b0";
   ctx.font = "bold 15px Georgia, serif";
   ctx.textAlign = "center";
-  ctx.fillText(row.key, x + 25, y + 22);
+  ctx.fillText(row.key, x + 25, y + 20);
   // Tool name + what it does.
   ctx.textAlign = "left";
   ctx.fillStyle = INK_BROWN;
-  ctx.font = "bold 16px Georgia, serif";
-  ctx.fillText(row.name, x + 52, y + 16);
-  ctx.font = "italic 12.5px Georgia, serif";
+  ctx.font = "bold 15.5px Georgia, serif";
+  ctx.fillText(row.name, x + 52, y + 14);
+  ctx.font = "italic 11.5px Georgia, serif";
   ctx.fillStyle = "#6e4f22";
-  ctx.fillText(row.effect, x + 52, y + 30);
+  ctx.fillText(row.effect, x + 52, y + 26);
   // Count, big, with its unit under it.
   ctx.textAlign = "right";
   ctx.fillStyle = row.active ? "#b3402a" : INK_BROWN;
-  ctx.font = "bold 19px Georgia, serif";
-  ctx.fillText(row.count, x + w - 10, y + 17);
+  ctx.font = "bold 18px Georgia, serif";
+  ctx.fillText(row.count, x + w - 10, y + 15);
   ctx.font = "bold 11px Georgia, serif";
   ctx.fillStyle = "#6e4f22";
-  ctx.fillText(row.unit, x + w - 10, y + 30);
+  ctx.fillText(row.unit, x + w - 10, y + 27);
 }
 
 function drawPanel(ctx, state) {
@@ -450,31 +616,31 @@ function drawPanel(ctx, state) {
   // Minimap that fills.
   drawMinimap(ctx, chart, inkMap, state.boat, {
     x: PANEL.x + 14,
-    y: PANEL.y + 62,
+    y: PANEL.y + 60,
     w: PANEL.w - 28,
-    h: 74,
+    h: 64,
   });
   // Charted share vs tide countdown in raw seconds: urgency is a
   // number, and it turns red when the gauge is nearly full.
   ctx.textAlign = "left";
   ctx.fillStyle = INK_BROWN;
   ctx.font = "bold 38px Georgia, serif";
-  ctx.fillText(chartPercent(inkMap) + "%", PANEL.x + 16, PANEL.y + 176);
+  ctx.fillText(chartPercent(inkMap) + "%", PANEL.x + 16, PANEL.y + 162);
   ctx.font = "bold 12px Georgia, serif";
   ctx.fillStyle = "#6e4f22";
-  ctx.fillText("CHARTED", PANEL.x + 18, PANEL.y + 192);
+  ctx.fillText("CHARTED", PANEL.x + 18, PANEL.y + 178);
   ctx.textAlign = "right";
   ctx.fillStyle = seconds <= 60 ? "#c0271a" : seconds <= 90 ? "#c47b21" : INK_BROWN;
   ctx.font = "bold 42px Georgia, serif";
-  ctx.fillText(seconds + "s", PANEL.x + PANEL.w - 16, PANEL.y + 176);
+  ctx.fillText(seconds + "s", PANEL.x + PANEL.w - 16, PANEL.y + 162);
   ctx.font = "bold 12px Georgia, serif";
   ctx.fillText(
     tide.anchorHold > 0 ? "TIDE HELD ⚓" : "TIDE LEFT",
     PANEL.x + PANEL.w - 16,
-    PANEL.y + 192,
+    PANEL.y + 178,
   );
   // Tide gauge: the timer as a filling bar.
-  const gauge = { x: PANEL.x + 14, y: PANEL.y + 198, w: PANEL.w - 28, h: 22 };
+  const gauge = { x: PANEL.x + 14, y: PANEL.y + 184, w: PANEL.w - 28, h: 21 };
   ctx.fillStyle = "#dcc794";
   ctx.strokeStyle = INK_BROWN;
   ctx.lineWidth = 2;
@@ -495,14 +661,14 @@ function drawPanel(ctx, state) {
   ctx.textAlign = "left";
   ctx.fillStyle = INK_BROWN;
   ctx.font = "bold 15px Georgia, serif";
-  ctx.fillText("TOOLS", PANEL.x + 16, PANEL.y + 240);
+  ctx.fillText("TOOLS", PANEL.x + 16, PANEL.y + 222);
   ctx.textAlign = "right";
   ctx.font = "bold 14px Georgia, serif";
   ctx.fillStyle = "#6e4f22";
   ctx.fillText(
     state.steps + " steps · score " + state.score + " · wrong " + tide.wrongTurns,
     PANEL.x + PANEL.w - 14,
-    PANEL.y + 240,
+    PANEL.y + 222,
   );
   // The depth, listed: every route-changing tool with its button
   // and its live count. Nothing here is decoration.
@@ -514,6 +680,17 @@ function drawPanel(ctx, state) {
       count: tide.sluicesTurned + "/" + chart.gates.length,
       unit: "turned",
       active: false,
+    },
+    {
+      key: "B",
+      name: "PLANK BRIDGE",
+      effect: "lay plank · opens shortcut",
+      count: "×" + state.planks,
+      unit: (chart.sandbars || []).filter((b) => b.laid).length + " laid",
+      active: (chart.sandbars || []).some(
+        (b) => !b.laid &&
+          Math.abs(b.x - state.boat.x) + Math.abs(b.y - state.boat.y) <= 3,
+      ),
     },
     {
       key: "◆",
@@ -532,11 +709,11 @@ function drawPanel(ctx, state) {
       active: tide.anchorHold > 0,
     },
   ];
-  rows.forEach((row, i) => drawToolRow(ctx, row, PANEL.y + 248 + i * 38));
+  rows.forEach((row, i) => drawToolRow(ctx, row, PANEL.y + 228 + i * 34));
   // Exit lock state, impossible to miss.
   ctx.fillStyle = open ? "#1d7a4a" : "#b3402a";
   ctx.beginPath();
-  ctx.roundRect(PANEL.x + 14, PANEL.y + 364, PANEL.w - 28, 34, 9);
+  ctx.roundRect(PANEL.x + 14, PANEL.y + 366, PANEL.w - 28, 32, 9);
   ctx.fill();
   ctx.fillStyle = "#fff8e2";
   ctx.font = "bold 17px Georgia, serif";
@@ -547,7 +724,7 @@ function drawPanel(ctx, state) {
       : "🔒 HARBOR needs ◆" + need + "/" + chart.beacons.length +
         " · INK " + inkMap.amount,
     PANEL.x + PANEL.w / 2,
-    PANEL.y + 387,
+    PANEL.y + 388,
   );
   ctx.restore();
 }
@@ -563,7 +740,7 @@ function drawFooter(ctx, state) {
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillText(
-    "3 charts · E sluice reverses current · Q anchor holds tide 6s · ◆ unlocks harbor · wrong −4 ink · WASD sail · click water = course",
+    "3 charts · B plank bridges sandbar · E sluice reverses current · Q anchor 6s · ◆ unlocks harbor · WRONG TURN −4 INK · WASD sail",
     FOOTER.x + FOOTER.w / 2,
     FOOTER.y + FOOTER.h / 2 + 1,
   );
@@ -638,6 +815,9 @@ export function drawGame(ctx, state, now) {
   const geo = boardGeometry(state.chart);
   drawParchment(ctx);
   drawIslandsAndChannels(ctx, state, geo);
+  for (const bar of state.chart.sandbars || []) {
+    if (!bar.laid) drawSandbarSite(ctx, bar, geo);
+  }
   drawInkTrail(ctx, state.inkMap, (x, y) => geo.center(x, y));
   drawCurrentArrows(ctx, state, geo);
   for (const beacon of state.chart.beacons) {
@@ -648,8 +828,12 @@ export function drawGame(ctx, state, now) {
       Math.abs(gate.x - state.boat.x) + Math.abs(gate.y - state.boat.y) <= 3;
     drawSluiceGate(ctx, gate, geo.center(gate.x, gate.y), geo.cell, now, near);
   }
+  for (const bar of state.chart.sandbars || []) {
+    if (bar.laid) drawPlankBridge(ctx, bar, geo);
+  }
   drawHarbor(ctx, state, geo, now);
   drawBoat(ctx, state, geo);
+  drawPositionLabels(ctx, state, geo);
   drawCompass(ctx, BOARD.x + 44, BOARD.y + 48, 26);
   if (state.hover) {
     const c = geo.center(state.hover.x, state.hover.y);

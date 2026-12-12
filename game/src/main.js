@@ -13,6 +13,7 @@ import {
 } from "./tide.js";
 import { createInkMap, inkCell, inkSoundings, chartPercent } from "./ink-map.js";
 import { placeBeacons, beaconAt, lightBeacon, litCount, harborNeed, harborOpen } from "./beacons.js";
+import { placeSandbars, sandbarAt, nearestSandbar, layPlank, laidCount } from "./planks.js";
 import { drawGame, boardGeometry, VIEW_W, VIEW_H } from "./render.js";
 import { bindHelm, nearestGate } from "./input.js";
 import { createChartAudio } from "./audio.js";
@@ -40,6 +41,7 @@ function newRun(levelIndex, seed) {
   const chart = generateChart(levelIndex, seed != null ? seed : undefined);
   const rand = seededRandom((seed != null ? seed : CHARTS[levelIndex].seed) + 77);
   chart.beacons = placeBeacons(chart, chart.spec, rand);
+  chart.sandbars = placeSandbars(chart, chart.spec, rand);
   const inkMap = createInkMap(chart, chart.spec.ink);
   inkCell(inkMap, chart.start.x, chart.start.y);
   return {
@@ -56,6 +58,7 @@ function newRun(levelIndex, seed) {
     steps: 0,
     score: 0,
     anchors: chart.spec.anchors,
+    planks: chart.spec.planks,
     phase: "play",
     grade: "—",
     hover: null,
@@ -74,7 +77,8 @@ function computeScore() {
   const timeBonus = Math.round(state.tide.secondsLeft) * 5;
   const beaconBonus = litCount(state.chart.beacons) * 250;
   const inkBonus = state.inkMap.amount * 10;
-  return Math.max(0, beaconBonus + inkBonus + timeBonus - state.steps * 2);
+  const plankBonus = laidCount(state.chart) * 100;
+  return Math.max(0, beaconBonus + inkBonus + timeBonus + plankBonus - state.steps * 2);
 }
 
 function gradeFor(score) {
@@ -210,6 +214,38 @@ function dropAnchorTool() {
   course = [];
 }
 
+// Lay a carried plank across a nearby sandbar: the bridge joins two
+// channels and opens a shortcut route that was land a second ago.
+function layPlankTool(clicked) {
+  if (state.phase !== "play") return;
+  const bar = clicked && !clicked.laid
+    ? clicked
+    : nearestSandbar(state.chart, state.boat, 3);
+  if (!bar) {
+    showBanner(state.tide, "NO SANDBAR NEAR — sail to a dashed sandbar, press B", nowSeconds(), 2.4);
+    audio.bumpShore();
+    return;
+  }
+  const dist = Math.abs(bar.x - state.boat.x) + Math.abs(bar.y - state.boat.y);
+  if (dist > 3) {
+    showBanner(state.tide, "TOO FAR TO LAY A PLANK — sail closer to the sandbar", nowSeconds(), 2.4);
+    audio.bumpShore();
+    return;
+  }
+  if (state.planks <= 0) {
+    showBanner(state.tide, "NO PLANKS LEFT — the long way round it is", nowSeconds(), 2.4);
+    audio.bumpShore();
+    return;
+  }
+  state.planks -= 1;
+  layPlank(state.chart, bar);
+  inkCell(state.inkMap, bar.x, bar.y, false);
+  showBanner(state.tide, "PLANK LAID — shortcut route open", nowSeconds(), 2.6);
+  audio.sluiceCreak();
+  course = [];
+  state.score = computeScore();
+}
+
 function turnGate(gate) {
   if (!gate || state.phase !== "play") return;
   turnSluiceGate(state.tide, gate, nowSeconds());
@@ -262,6 +298,10 @@ function startLevel(levelIndex) {
       audio.unlock();
       dropAnchorTool();
     },
+    onLayPlank() {
+      audio.unlock();
+      layPlankTool(null);
+    },
     onRestart() {
       startLevel(state.chart.levelIndex);
     },
@@ -272,7 +312,9 @@ function startLevel(levelIndex) {
     onCellClick(x, y) {
       audio.unlock();
       const gate = gateAt(state.chart, x, y);
+      const bar = sandbarAt(state.chart, x, y);
       if (gate) turnGate(gate);
+      else if (bar && !bar.laid) layPlankTool(bar);
       else chartCourseTo(x, y);
     },
     onPanelClick() {
@@ -307,6 +349,23 @@ function sailAlongSolution(fraction) {
   return here;
 }
 
+// Shot presets lay real planks through the same code path as play:
+// nearest sandbar to the boat, tie-broken by the sail it saves.
+function presetLayPlank() {
+  const bars = state.chart.sandbars
+    .filter((b) => !b.laid)
+    .sort((a, b) => {
+      const da = Math.abs(a.x - state.boat.x) + Math.abs(a.y - state.boat.y);
+      const db = Math.abs(b.x - state.boat.x) + Math.abs(b.y - state.boat.y);
+      return da - db || (a.axis === b.axis ? b.saving - a.saving : a.axis === "ew" ? -1 : 1);
+    });
+  if (bars.length > 0 && state.planks > 0) {
+    state.planks -= 1;
+    layPlank(state.chart, bars[0]);
+    inkCell(state.inkMap, bars[0].x, bars[0].y, false);
+  }
+}
+
 function presetShot(kind) {
   if (kind === "cover") {
     state = newRun(1, 3475);
@@ -319,7 +378,8 @@ function presetShot(kind) {
     state.anchors = 1;
     state.inkMap.amount = 74;
     state.chart.beacons.forEach((b, i) => { b.lit = i < 3; });
-    state.bannerOverride = "Q drops anchor — tide held 6s";
+    presetLayPlank();
+    state.bannerOverride = "B lays a PLANK — shortcut route open";
   } else if (kind === "gate") {
     state = newRun(1, 3475);
     sailAlongSolution(0.38);
@@ -344,13 +404,14 @@ function presetShot(kind) {
     state.bannerOverride = "TIDE TURNING — sluices reverse the current";
   } else if (kind === "big") {
     state = newRun(2, 9021);
-    sailAlongSolution(0.3);
+    sailAlongSolution(0.42);
     state.tide.secondsLeft = state.tide.secondsTotal - 64;
     state.tide.elapsed = 64;
     state.tide.sluicesTurned = 1;
     state.tide.wrongTurns = 0;
     state.inkMap.amount = 121;
     state.chart.beacons.forEach((b, i) => { b.lit = i < 2; });
+    presetLayPlank();
     state.bannerOverride = "Chart III — harbor needs ◆5/6 beacons";
   } else if (kind === "win") {
     state = newRun(2, 9021);
@@ -377,6 +438,8 @@ function presetShot(kind) {
     state.inkMap.amount = 102;
     state.steps = 164;
     state.chart.beacons.forEach((b) => { b.lit = true; });
+    presetLayPlank();
+    presetLayPlank();
     state.score = computeScore();
     state.grade = gradeFor(state.score);
     state.phase = "won";

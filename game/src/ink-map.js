@@ -56,7 +56,7 @@ export function inkAround(inkMap, chart, x, y) {
 
 export function chartPercent(inkMap) {
   if (inkMap.totalWater === 0) return 0;
-  return Math.round((inkMap.inked.size / inkMap.totalWater) * 100);
+  return Math.min(100, Math.round((inkMap.inked.size / inkMap.totalWater) * 100));
 }
 
 export function isInked(inkMap, x, y) {

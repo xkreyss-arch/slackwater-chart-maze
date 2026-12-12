@@ -1,9 +1,9 @@
 # SLACKWATER CHART
 
-Turn a sluice gate to reverse the current, light beacons to unlock
-the harbor, drop anchor to hold the tide, and ink the water route
-home before the tide gauge fills. A wrong turn into a dead channel
-burns ink.
+Lay a plank bridge across a sandbar to open a shortcut, turn a sluice
+gate to reverse the current, light beacons to unlock the harbor, drop
+anchor to hold the tide, and ink the water route home before the tide
+gauge fills. A wrong turn into a dead channel burns 4 ink.
 
 You are the chart-keeper of a small sailing boat in a parchment
 archipelago. The maze is the water: channels wind between islands,
@@ -28,6 +28,11 @@ beacons, ink and score, all in large type on the panel.
   the harbor stays locked until all but one are lit (the panel and
   the harbor label both show `HARBOR needs ◆x/y`). Lighting one also
   refills ink and eases the tide back.
+- **B — lay a plank bridge** (or click a dashed sandbar near you):
+  you carry a limited stock of planks. Laying one across a narrow
+  sandbar joins the two channels it separates and opens a shortcut
+  route that was land a second ago — the boards stay on the chart,
+  labelled `PLANK laid`, and the panel counts stock left vs laid.
 - **Q — drop anchor**: freezes the tide gauge and the currents for
   6 seconds. Anchor stock is limited per chart (panel: DROP ANCHOR).
 - **Wrong turns cost**: entering a dead-end channel burns 4 ink, and
@@ -57,6 +62,8 @@ via `buildDossier` from `vendor/makefun-game.ts`.
   wrong-turn ink cost.
 - `game/src/ink-map.js` — inked channels, chart percent, minimap, trail.
 - `game/src/beacons.js` — beacon placement and lighting rewards.
+- `game/src/planks.js` — sandbar sites scored by the sail they save,
+  plank stock and bridge laying.
 - `game/src/render.js` — parchment chart, islands, gates, lighthouse,
   boat, HUD panel and footer receipt strip.
 - `game/src/input.js` — keyboard helm and mouse gate/course clicks.
