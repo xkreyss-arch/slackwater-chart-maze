@@ -1,0 +1,64 @@
+# SLACKWATER CHART
+
+Turn a sluice gate to reverse the current, and ink the water route
+to the harbor lighthouse before the tide gauge fills. A wrong turn
+into a dead channel burns ink.
+
+You are the chart-keeper of a small sailing boat in a parchment
+archipelago. The maze is the water: channels wind between islands,
+and every channel you sail turns from pale pencil sketch to permanent
+dark ink — on the chart itself and on the side-panel minimap, whose
+"% CHARTED" counter fills as you go. The exit is the red-striped
+harbor lighthouse, labelled HARBOR, sweeping its beam across the
+chart. The run is timed by the tide gauge and counted in steps,
+beacons, ink and score, all in large type on the panel.
+
+## How to play
+
+- **WASD / arrow keys** — sail one channel at a time (hold to keep sailing).
+- **Mouse click a sluice wheel** (or press **E** / **Space** near one) —
+  rotate that gate 90 degrees. Its open axis flips, shutting one route
+  and opening another, and **every current arrow on the chart reverses**.
+- **Mouse click water** — chart a course there and sail it automatically.
+- **Currents** (white arrows) push your hull one extra channel when you
+  enter them. After a sluice turn they push the other way — the same
+  channel can carry you home or strand you.
+- **Beacons** (gold diamonds in side channels) refill ink and ease the
+  tide back when lit.
+- **Wrong turns cost**: entering a dead-end channel burns 4 ink, and
+  sailing itself slowly spends ink. Run out of ink, or let the tide
+  gauge fill, and the chart is lost.
+- **R** restarts the chart, **Enter** advances after a harbor arrival.
+
+Three charts of growing size and sluice count: The Shallows,
+The Drowning Roads, and The Long Slack. Finish a chart for a grade
+(S/A/B/C) from beacons lit, ink left, tide left and steps taken.
+
+## Running
+
+Open `game/index.html` in a desktop browser (any static server, or
+`file://`). Fully offline: no network requests, no libraries, all art
+drawn on canvas, all sound synthesized with WebAudio.
+
+`node main.ts` copies `game/` and `screenshots/` into
+`$MAKEFUN_OUTPUT_DIR` (default `/output`) and writes `dossier.json`
+via `buildDossier` from `vendor/makefun-game.ts`.
+
+## Source layout
+
+- `game/src/chart-gen.js` — archipelago generation: carve channels,
+  place harbor, sluice gates and current cells from a seed.
+- `game/src/tide.js` — tide gauge, sluice turning, current reversal,
+  wrong-turn ink cost.
+- `game/src/ink-map.js` — inked channels, chart percent, minimap, trail.
+- `game/src/beacons.js` — beacon placement and lighting rewards.
+- `game/src/render.js` — parchment chart, islands, gates, lighthouse,
+  boat, HUD panel and footer receipt strip.
+- `game/src/input.js` — keyboard helm and mouse gate/course clicks.
+- `game/src/audio.js` — synthesized bell, water, creak and chimes.
+- `game/src/main.js` — boot, state machine, sailing loop, shot presets.
+- `main.ts` — entrypoint: copy game + screenshots, build the dossier.
+- `vendor/makefun-game.ts` — kit library, copied unchanged.
+
+Screenshot states are deterministic: `game/index.html?shot=cover`,
+`?shot=gate`, `?shot=big` and `?shot=win` render fixed-seed frames.
