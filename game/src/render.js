@@ -533,8 +533,10 @@ function drawSandbarSite(ctx, bar, geo) {
 
 // Laid plank: real wooden boards spanning the sandbar into the water
 // on both sides, with rails and nails, plus its label. This is the
-// route the player physically opened.
-function drawPlankBridge(ctx, bar, geo) {
+// route the player physically opened. A plank that was lifted from
+// another sandbar and relaid here carries the relay label instead of
+// the plain laid label, so the move reads at a glance.
+function drawPlankBridge(ctx, bar, geo, relayed) {
   const cell = geo.cell;
   const center = geo.center(bar.x, bar.y);
   ctx.save();
@@ -570,7 +572,88 @@ function drawPlankBridge(ctx, bar, geo) {
   const labelAt = bar.axis === "ns"
     ? { x: center.x + cell * 2.1, y: center.y }
     : { x: center.x, y: center.y - cell * 1.05 };
-  drawLabelPill(ctx, "PLANK laid", labelAt.x, labelAt.y, "#6e4a1e", 17);
+  if (relayed) {
+    drawLabelPill(ctx, "PLANK LIFTED → RELAID", labelAt.x, labelAt.y, "#6e4a1e", 19);
+  } else {
+    drawLabelPill(ctx, "PLANK laid", labelAt.x, labelAt.y, "#6e4a1e", 17);
+  }
+}
+
+// Relay cue: the sandbar a plank was lifted from keeps a translucent
+// ghost of its boards, crossed out, with a gold arrow to the solid
+// plank on its new sandbar. The reversible move is visible on the
+// chart itself, not only in the banner text. A plank lifted but not
+// yet relaid shows the ghost alone, labelled where it stood.
+function drawPlankRelayCue(ctx, state, geo) {
+  const relay = state.plankRelay;
+  const from = relay ? relay.from : state.plankLiftedFrom;
+  if (!from) return;
+  const cell = geo.cell;
+  const ghost = geo.center(from.x, from.y);
+  ctx.save();
+  ctx.translate(ghost.x, ghost.y);
+  if (from.axis === "ns") ctx.rotate(Math.PI / 2);
+  const len = cell * 2.5;
+  const wid = cell * 0.66;
+  const boards = 5;
+  ctx.fillStyle = "rgba(255,248,226,0.55)";
+  ctx.fillRect(-len / 2 - 3, -wid / 2 - 3, len + 6, wid + 6);
+  for (let i = 0; i < boards; i++) {
+    const bx = -len / 2 + (len / boards) * i;
+    ctx.fillStyle = "rgba(176,122,58,0.50)";
+    ctx.fillRect(bx + 1, -wid / 2, len / boards - 2, wid);
+  }
+  ctx.strokeStyle = "rgba(110,74,30,0.95)";
+  ctx.lineWidth = 3;
+  ctx.setLineDash([6, 4]);
+  ctx.strokeRect(-len / 2, -wid / 2, len, wid);
+  ctx.setLineDash([]);
+  ctx.strokeStyle = "rgba(179,64,42,0.85)";
+  ctx.lineWidth = 3.2;
+  ctx.beginPath();
+  ctx.moveTo(-len / 2 + 3, wid / 2 - 2);
+  ctx.lineTo(len / 2 - 3, -wid / 2 + 2);
+  ctx.stroke();
+  ctx.restore();
+  if (!relay) {
+    drawLabelPill(ctx, "PLANK LIFTED", ghost.x, ghost.y - cell * 1.05, "#6e4a1e", 17);
+    return;
+  }
+  const to = geo.center(relay.to.x, relay.to.y);
+  const dx = to.x - ghost.x;
+  const dy = to.y - ghost.y;
+  const dist = Math.hypot(dx, dy) || 1;
+  const ux = dx / dist;
+  const uy = dy / dist;
+  const start = { x: ghost.x + ux * cell * 0.9, y: ghost.y + uy * cell * 0.9 };
+  const end = { x: to.x - ux * cell * 0.85, y: to.y - uy * cell * 0.85 };
+  const bow = Math.min(46, dist * 0.32);
+  const ctrl = {
+    x: (start.x + end.x) / 2 - uy * bow,
+    y: (start.y + end.y) / 2 + ux * bow,
+  };
+  ctx.save();
+  ctx.lineCap = "round";
+  for (const [style, width] of [["rgba(46,32,14,0.9)", 8], ["#f0b43c", 4.4]]) {
+    ctx.strokeStyle = style;
+    ctx.lineWidth = width;
+    ctx.beginPath();
+    ctx.moveTo(start.x, start.y);
+    ctx.quadraticCurveTo(ctrl.x, ctrl.y, end.x, end.y);
+    ctx.stroke();
+  }
+  const angle = Math.atan2(end.y - ctrl.y, end.x - ctrl.x);
+  ctx.fillStyle = "#f0b43c";
+  ctx.strokeStyle = "rgba(46,32,14,0.9)";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(end.x + Math.cos(angle) * 13, end.y + Math.sin(angle) * 13);
+  ctx.lineTo(end.x + Math.cos(angle + 2.55) * 13, end.y + Math.sin(angle + 2.55) * 13);
+  ctx.lineTo(end.x + Math.cos(angle - 2.55) * 13, end.y + Math.sin(angle - 2.55) * 13);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
 }
 
 // A sluice-cut canal: bright new water with gold banks through the
@@ -1077,8 +1160,15 @@ export function drawGame(ctx, state, now) {
   }
   for (const gate of state.chart.gates) drawSluiceCanal(ctx, gate, geo);
   for (const bar of state.chart.sandbars || []) {
-    if (bar.laid) drawPlankBridge(ctx, bar, geo);
+    if (!bar.laid) continue;
+    const relayed = Boolean(
+      state.plankRelay &&
+      state.plankRelay.to.x === bar.x &&
+      state.plankRelay.to.y === bar.y,
+    );
+    drawPlankBridge(ctx, bar, geo, relayed);
   }
+  drawPlankRelayCue(ctx, state, geo);
   drawHarbor(ctx, state, geo, now);
   drawBoat(ctx, state, geo);
   drawPositionLabels(ctx, state, geo);

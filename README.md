@@ -43,7 +43,10 @@ beacons, ink and score, all in large type on the panel.
   ago, labelled `PLANK laid · B lift`. Press **B** beside it again
   to **lift it back into stock** — the shortcut closes — and relay
   the same boards across a different sandbar. One plank, redrawn
-  routes all run long; the panel counts stock left vs laid.
+  routes all run long; the panel counts stock left vs laid. After a
+  relay the chart keeps a crossed-out ghost of the lifted plank with
+  a gold arrow to its new sandbar, labelled `PLANK LIFTED → RELAID`,
+  so the moved shortcut is visible at a glance.
 - **Q — drop anchor**: freezes the tide gauge and the currents for
   6 seconds. Anchor stock is limited per chart (panel: DROP ANCHOR).
 - **Wrong turns cost**: entering a dead-end channel burns 4 ink, and

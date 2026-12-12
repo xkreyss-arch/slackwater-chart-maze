@@ -15,7 +15,7 @@ import { createInkMap, inkCell, inkSoundings, chartPercent } from "./ink-map.js"
 import { placeBeacons, beaconAt, lightBeacon, litCount, harborNeed, harborOpen } from "./beacons.js";
 import {
   placeSandbars, sandbarAt, nearestSandbar, layPlank, laidCount,
-  nearestLaidPlank, liftPlankBackToStock,
+  nearestLaidPlank, liftPlankBackToStock, relayPlankToNewSandbar,
 } from "./planks.js";
 import { drawGame, boardGeometry, VIEW_W, VIEW_H } from "./render.js";
 import { bindHelm, nearestGate } from "./input.js";
@@ -65,6 +65,8 @@ function newRun(levelIndex, seed) {
     phase: "play",
     grade: "—",
     hover: null,
+    plankLiftedFrom: null,
+    plankRelay: null,
     bannerOverride: "",
     frozen: false,
     visitedDeadEnds: new Set(),
@@ -223,6 +225,10 @@ function dropAnchorTool() {
 function liftPlankTool(bar) {
   if (!liftPlankBackToStock(state.chart, bar)) return;
   state.planks += 1;
+  // Remember where the boards stood: the chart keeps a ghost there
+  // until they are relaid, then an arrow marks the move.
+  state.plankLiftedFrom = { x: bar.x, y: bar.y, axis: bar.axis };
+  state.plankRelay = null;
   showBanner(
     state.tide,
     "PLANK LIFTED — shortcut closed, B relays it elsewhere",
@@ -271,6 +277,12 @@ function layPlankTool(clicked) {
   state.planks -= 1;
   layPlank(state.chart, bar);
   inkCell(state.inkMap, bar.x, bar.y, false);
+  const liftedFrom = state.plankLiftedFrom;
+  state.plankRelay =
+    liftedFrom && (liftedFrom.x !== bar.x || liftedFrom.y !== bar.y)
+      ? { from: liftedFrom, to: { x: bar.x, y: bar.y, axis: bar.axis } }
+      : null;
+  state.plankLiftedFrom = null;
   showBanner(state.tide, "PLANK LAID — shortcut open, B lifts & moves it", nowSeconds(), 2.6);
   audio.sluiceCreak();
   course = [];
@@ -409,6 +421,41 @@ function presetLayPlank() {
   }
 }
 
+// The big-chart shot shows a real relay: the plank first bridges the
+// nearer sandbar, is lifted back (shortcut closes), and the same
+// boards are relaid across the next sandbar — ghost, arrow and label
+// on the chart mark the move the player just made.
+function presetRelayPlank() {
+  const byBoat = state.chart.sandbars
+    .filter((b) => !b.laid)
+    .sort((a, b) => {
+      const da = Math.abs(a.x - state.boat.x) + Math.abs(a.y - state.boat.y);
+      const db = Math.abs(b.x - state.boat.x) + Math.abs(b.y - state.boat.y);
+      return da - db || (a.axis === b.axis ? b.saving - a.saving : a.axis === "ew" ? -1 : 1);
+    });
+  if (byBoat.length < 2 || state.planks <= 0) return;
+  const toBar = byBoat[0];
+  const fromBar = byBoat
+    .slice(1)
+    .filter((b) => {
+      const gap = Math.abs(b.x - toBar.x) + Math.abs(b.y - toBar.y);
+      return gap >= 4 && gap <= 7;
+    })
+    // Prefer a cross-axis origin: its vertical ghost boards read as a
+    // different, abandoned bridge next to the horizontal solid plank.
+    .sort((a, b) => (a.axis === b.axis ? b.saving - a.saving : a.axis === "ns" ? -1 : 1))[0];
+  if (!fromBar) return;
+  state.planks -= 1;
+  layPlank(state.chart, fromBar);
+  inkCell(state.inkMap, fromBar.x, fromBar.y, false);
+  relayPlankToNewSandbar(state.chart, fromBar, toBar);
+  inkCell(state.inkMap, toBar.x, toBar.y, false);
+  state.plankRelay = {
+    from: { x: fromBar.x, y: fromBar.y, axis: fromBar.axis },
+    to: { x: toBar.x, y: toBar.y, axis: toBar.axis },
+  };
+}
+
 function presetShot(kind) {
   if (kind === "cover") {
     state = newRun(1, 3475);
@@ -458,8 +505,8 @@ function presetShot(kind) {
     state.tide.wrongTurns = 0;
     state.inkMap.amount = 121;
     state.chart.beacons.forEach((b, i) => { b.lit = i < 2; });
-    presetLayPlank();
-    state.bannerOverride = "Chart III — harbor needs ◆5/6 beacons";
+    presetRelayPlank();
+    state.bannerOverride = "PLANK LIFTED → RELAID — same boards, new shortcut";
   } else if (kind === "win") {
     state = newRun(2, 9021);
     sailAlongSolution(1);
