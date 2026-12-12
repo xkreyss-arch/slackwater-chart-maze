@@ -56,8 +56,22 @@ function speckle(x, y) {
 }
 
 function drawParchment(ctx) {
-  ctx.fillStyle = "#e8d5a8";
+  // v6 polish: a soft top-lit gradient plus sparse deterministic
+  // fibres, so the sheet reads as parchment instead of flat fill.
+  const sheet = ctx.createLinearGradient(0, 0, 0, VIEW_H);
+  sheet.addColorStop(0, "#eed9ae");
+  sheet.addColorStop(0.55, "#e8d5a8");
+  sheet.addColorStop(1, "#dec48f");
+  ctx.fillStyle = sheet;
   ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+  ctx.fillStyle = "rgba(122,92,46,0.07)";
+  for (let gy = 14; gy < VIEW_H; gy += 47) {
+    for (let gx = 18; gx < VIEW_W; gx += 67) {
+      if (speckle(gx, gy) > 0.5) {
+        ctx.fillRect(gx + speckle(gy, gx) * 16, gy, 7, 1.4);
+      }
+    }
+  }
   ctx.fillStyle = PARCHMENT;
   ctx.fillRect(BOARD.x - 4, BOARD.y - 4, BOARD.w + 8, BOARD.h + 8);
   ctx.strokeStyle = INK_BROWN;
@@ -84,9 +98,21 @@ function drawIslandsAndChannels(ctx, state, geo) {
       const px = geo.x + x * cell;
       const py = geo.y + y * cell;
       if (chart.water.has(cellKey(x, y))) {
-        ctx.fillStyle = isInked(inkMap, x, y) ? WATER_INKED : WATER_SKETCH;
+        // v6 polish: each channel cell shades light-to-deep and a
+        // few deterministic glints catch the light; inked water
+        // stays far darker than sketch water, so contrast holds.
+        const inked = isInked(inkMap, x, y);
+        const grad = ctx.createLinearGradient(px, py, px, py + cell);
+        grad.addColorStop(0, inked ? "#0e4d70" : "#63b7ab");
+        grad.addColorStop(1, inked ? "#072f4a" : "#3d8b87");
+        ctx.fillStyle = grad;
         ctx.fillRect(px, py, cell + 1, cell + 1);
-        if (isInked(inkMap, x, y)) {
+        if (speckle(x * 7 + 3, y * 11 + 5) > 0.7) {
+          ctx.fillStyle = inked ? "rgba(190,230,240,0.20)" : "rgba(255,255,255,0.22)";
+          const gx = px + cell * (0.18 + speckle(y, x) * 0.4);
+          ctx.fillRect(gx, py + cell * 0.3, cell * 0.34, 2);
+        }
+        if (inked) {
           ctx.fillStyle = "rgba(255,255,255,0.10)";
           ctx.fillRect(px, py + cell - 4, cell + 1, 3);
         }
@@ -99,6 +125,32 @@ function drawIslandsAndChannels(ctx, state, geo) {
           ctx.beginPath();
           ctx.arc(px + cell / 2, py + cell / 2, 1.5, 0, Math.PI * 2);
           ctx.fill();
+        }
+      }
+    }
+  }
+  // v6 polish: a soft beach shadow just offshore, offset down-
+  // right, lifts the islands off the water before the ink edge.
+  ctx.strokeStyle = "rgba(20,58,66,0.28)";
+  ctx.lineWidth = Math.max(5, cell * 0.24);
+  ctx.lineCap = "round";
+  for (let y = 0; y < chart.rows; y++) {
+    for (let x = 0; x < chart.cols; x++) {
+      if (chart.water.has(cellKey(x, y))) continue;
+      const px = geo.x + x * cell;
+      const py = geo.y + y * cell;
+      const edges = [
+        [0, -1, px, py, px + cell, py],
+        [0, 1, px, py + cell, px + cell, py + cell],
+        [-1, 0, px, py, px, py + cell],
+        [1, 0, px + cell, py, px + cell, py + cell],
+      ];
+      for (const [dx, dy, x1, y1, x2, y2] of edges) {
+        if (chart.water.has(cellKey(x + dx, y + dy))) {
+          ctx.beginPath();
+          ctx.moveTo(x1 + dx * 3 + 1.5, y1 + dy * 3 + 2);
+          ctx.lineTo(x2 + dx * 3 + 1.5, y2 + dy * 3 + 2);
+          ctx.stroke();
         }
       }
     }
@@ -231,19 +283,53 @@ function drawHarbor(ctx, state, geo, now) {
   ctx.arc(center.x, center.y, cell * 1.02, 0, Math.PI * 2);
   ctx.stroke();
   // Light beam sweeping the chart: the single focal point.
+  // v6 polish: the beam fades with distance and carries a hotter
+  // core, so it glows instead of sitting as a flat wedge.
   const beamAngle = -2.55 + Math.sin(now * 0.7) * 0.16;
-  ctx.fillStyle = "rgba(255, 214, 110, 0.38)";
+  const beamLen = cell * 5.6;
+  const lampX = center.x;
+  const lampY = center.y - cell * 0.7;
+  const beamGrad = ctx.createLinearGradient(
+    lampX,
+    lampY,
+    lampX + Math.cos(beamAngle) * beamLen,
+    lampY + Math.sin(beamAngle) * beamLen,
+  );
+  beamGrad.addColorStop(0, "rgba(255,224,140,0.55)");
+  beamGrad.addColorStop(0.55, "rgba(255,214,110,0.30)");
+  beamGrad.addColorStop(1, "rgba(255,214,110,0)");
+  ctx.fillStyle = beamGrad;
   ctx.beginPath();
-  ctx.moveTo(center.x, center.y - cell * 0.7);
+  ctx.moveTo(lampX, lampY);
   ctx.lineTo(
-    center.x + Math.cos(beamAngle - 0.16) * cell * 5.6,
-    center.y - cell * 0.7 + Math.sin(beamAngle - 0.16) * cell * 5.6,
+    lampX + Math.cos(beamAngle - 0.16) * beamLen,
+    lampY + Math.sin(beamAngle - 0.16) * beamLen,
   );
   ctx.lineTo(
-    center.x + Math.cos(beamAngle + 0.16) * cell * 5.6,
-    center.y - cell * 0.7 + Math.sin(beamAngle + 0.16) * cell * 5.6,
+    lampX + Math.cos(beamAngle + 0.16) * beamLen,
+    lampY + Math.sin(beamAngle + 0.16) * beamLen,
   );
   ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = "rgba(255,240,190,0.35)";
+  ctx.beginPath();
+  ctx.moveTo(lampX, lampY);
+  ctx.lineTo(
+    lampX + Math.cos(beamAngle - 0.055) * beamLen * 0.82,
+    lampY + Math.sin(beamAngle - 0.055) * beamLen * 0.82,
+  );
+  ctx.lineTo(
+    lampX + Math.cos(beamAngle + 0.055) * beamLen * 0.82,
+    lampY + Math.sin(beamAngle + 0.055) * beamLen * 0.82,
+  );
+  ctx.closePath();
+  ctx.fill();
+  const lampGlow = ctx.createRadialGradient(lampX, lampY, 2, lampX, lampY, cell * 0.85);
+  lampGlow.addColorStop(0, "rgba(255,236,170,0.65)");
+  lampGlow.addColorStop(1, "rgba(255,236,170,0)");
+  ctx.fillStyle = lampGlow;
+  ctx.beginPath();
+  ctx.arc(lampX, lampY, cell * 0.85, 0, Math.PI * 2);
   ctx.fill();
   // Lighthouse tower, drawn oversize: it is the destination.
   ctx.translate(center.x, center.y);
@@ -325,8 +411,18 @@ function drawBoat(ctx, state, geo) {
   ctx.translate(center.x, center.y);
   ctx.rotate(boat.heading);
   ctx.scale(1.38, 1.38);
-  // Wake.
-  ctx.strokeStyle = "rgba(255,255,255,0.75)";
+  // Wake: v6 polish layers a fading foam V, a centre churn line
+  // and foam flecks astern, so the hull visibly cuts the water.
+  ctx.lineCap = "round";
+  ctx.strokeStyle = "rgba(255,255,255,0.32)";
+  ctx.lineWidth = 4.5;
+  ctx.beginPath();
+  ctx.moveTo(-cell * 0.55, 0);
+  ctx.lineTo(-cell * 1.45, -cell * 0.46);
+  ctx.moveTo(-cell * 0.55, 0);
+  ctx.lineTo(-cell * 1.45, cell * 0.46);
+  ctx.stroke();
+  ctx.strokeStyle = "rgba(255,255,255,0.8)";
   ctx.lineWidth = 3;
   ctx.beginPath();
   ctx.moveTo(-cell * 0.55, 0);
@@ -334,6 +430,23 @@ function drawBoat(ctx, state, geo) {
   ctx.moveTo(-cell * 0.55, 0);
   ctx.lineTo(-cell * 1.05, cell * 0.3);
   ctx.stroke();
+  ctx.strokeStyle = "rgba(255,255,255,0.55)";
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  ctx.moveTo(-cell * 0.6, 0);
+  ctx.lineTo(-cell * 1.25, 0);
+  ctx.stroke();
+  ctx.fillStyle = "rgba(255,255,255,0.7)";
+  for (const [fx, fy, fr] of [
+    [-0.85, -0.18, 0.055],
+    [-1.05, 0.14, 0.045],
+    [-1.28, -0.3, 0.04],
+    [-1.34, 0.32, 0.035],
+  ]) {
+    ctx.beginPath();
+    ctx.arc(cell * fx, cell * fy, cell * fr, 0, Math.PI * 2);
+    ctx.fill();
+  }
   // Hull.
   ctx.fillStyle = "#8a4b1f";
   ctx.strokeStyle = INK_BROWN;
@@ -579,7 +692,8 @@ function drawToolRow(ctx, row, y) {
   ctx.font = "bold 15.5px Georgia, serif";
   ctx.fillText(row.name, x + 52, y + 13);
   ctx.font = "italic 11.5px Georgia, serif";
-  ctx.fillStyle = "#6e4f22";
+  // v6 polish: the effect line recedes; name and count carry it.
+  ctx.fillStyle = "rgba(110,79,34,0.58)";
   ctx.fillText(row.effect, x + 52, y + 25);
   // Count, big, with its unit under it.
   ctx.textAlign = "right";
@@ -855,8 +969,10 @@ function drawFooter(ctx, state) {
   ctx.beginPath();
   ctx.roundRect(FOOTER.x, FOOTER.y, FOOTER.w, FOOTER.h, 10);
   ctx.fill();
-  ctx.fillStyle = "#f2e4c0";
-  ctx.font = "bold 18px Georgia, serif";
+  // v6 polish: footer receipt dims to a quiet strip under the
+  // header counters; same strip size, lower voice.
+  ctx.fillStyle = "rgba(242,228,192,0.60)";
+  ctx.font = "bold 15.5px Georgia, serif";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillText(
@@ -929,5 +1045,14 @@ export function drawGame(ctx, state, now) {
   drawPanel(ctx, state);
   drawFooter(ctx, state);
   drawEndStamp(ctx, state);
+  // v6 polish: a light vignette settles the corners; the centre
+  // of the chart and every counter stay untouched. Stepped flat
+  // bands instead of a radial gradient keep the PNG small.
+  for (let i = 0; i < 5; i++) {
+    ctx.strokeStyle = "rgba(46,32,14,0.030)";
+    ctx.lineWidth = 15;
+    const inset = i * 15 + 7;
+    ctx.strokeRect(inset, inset, VIEW_W - inset * 2, VIEW_H - inset * 2);
+  }
   return geo;
 }
