@@ -297,17 +297,23 @@ function drawHarbor(ctx, state, geo, now) {
   const center = geo.center(state.chart.harbor.x, state.chart.harbor.y);
   const cell = geo.cell;
   ctx.save();
-  // Target ring around the harbor cell: white halo, red ring —
-  // the goal must be findable before anything else on the chart.
-  ctx.strokeStyle = "#fff8e2";
-  ctx.lineWidth = 8;
+  // Exit badge on the harbor cell itself: a solid gold disc with a
+  // thick red ring and white halo, oversize on purpose — the exit
+  // must be unmissable inside the maze even at contact-sheet size,
+  // not a small lighthouse lost in the corner.
+  ctx.fillStyle = "#ffd66e";
   ctx.beginPath();
-  ctx.arc(center.x, center.y, cell * 1.02, 0, Math.PI * 2);
+  ctx.arc(center.x, center.y, cell * 1.18, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = "#fff8e2";
+  ctx.lineWidth = 9;
+  ctx.beginPath();
+  ctx.arc(center.x, center.y, cell * 1.18, 0, Math.PI * 2);
   ctx.stroke();
   ctx.strokeStyle = HARBOR_RED;
-  ctx.lineWidth = 4.5;
+  ctx.lineWidth = 6;
   ctx.beginPath();
-  ctx.arc(center.x, center.y, cell * 1.02, 0, Math.PI * 2);
+  ctx.arc(center.x, center.y, cell * 1.18, 0, Math.PI * 2);
   ctx.stroke();
   // Light beam sweeping the chart: the single focal point.
   const beamAngle = -2.55 + Math.sin(now * 0.7) * 0.16;
@@ -324,9 +330,10 @@ function drawHarbor(ctx, state, geo, now) {
   );
   ctx.closePath();
   ctx.fill();
-  // Lighthouse tower, drawn oversize: it is the destination.
+  // Lighthouse tower, drawn oversize on the gold badge: it is the
+  // destination, and it has to read at thumbnail scale.
   ctx.translate(center.x, center.y);
-  ctx.scale(1.3, 1.3);
+  ctx.scale(1.55, 1.55);
   ctx.fillStyle = "#f6ecd2";
   ctx.strokeStyle = INK_BROWN;
   ctx.lineWidth = 2.4;
@@ -355,28 +362,53 @@ function drawHarbor(ctx, state, geo, now) {
   ctx.closePath();
   ctx.fill();
   ctx.restore();
-  // HARBOR label pill, big enough to survive the contact sheet.
+  // HARBOR EXIT label pill, attached to the badge: it sits flush
+  // against the ring (below it when the harbor hugs the top edge,
+  // above it otherwise) with a connector triangle touching the
+  // ring, so the words and the exit cell read as one marker in
+  // the maze — never a detached banner floating over corridors.
   ctx.save();
   const open = harborOpen(state.chart.beacons);
-  ctx.font = "bold 25px Georgia, serif";
+  ctx.font = "bold 26px Georgia, serif";
   const label = open
-    ? "⚓ HARBOR OPEN"
-    : "🔒 HARBOR needs ◆" + harborNeed(state.chart.beacons.length) +
+    ? "⚓ HARBOR EXIT OPEN"
+    : "🔒 HARBOR EXIT ◆" + harborNeed(state.chart.beacons.length) +
       "/" + state.chart.beacons.length;
   const w = ctx.measureText(label).width + 26;
-  const lx = Math.min(center.x - w / 2, BOARD.x + BOARD.w - w - 6);
-  const ly = center.y - cell * 2.05 < BOARD.y + 6 ? center.y + cell * 1.0 : center.y - cell * 2.05;
+  const pillH = 44;
+  const below = center.y - cell * 1.3 - pillH < BOARD.y + 6;
+  const ly = below ? center.y + cell * 1.32 : center.y - cell * 1.32 - pillH;
+  // Right edge anchored just past the badge centre, clamped to the
+  // board, so the pill always overlaps the badge's column.
+  const lx = Math.max(
+    BOARD.x + 6,
+    Math.min(center.x + cell * 1.05 - w, BOARD.x + BOARD.w - w - 6),
+  );
   ctx.fillStyle = open ? "#1d7a4a" : HARBOR_RED;
   ctx.strokeStyle = "#fff3cf";
   ctx.lineWidth = 3;
   ctx.beginPath();
-  ctx.roundRect(lx, ly, w, 42, 10);
+  ctx.roundRect(lx, ly, w, pillH, 10);
   ctx.fill();
   ctx.stroke();
+  // Connector triangle from the pill edge to the badge ring.
+  const tipX = Math.max(lx + 18, Math.min(center.x, lx + w - 18));
+  ctx.beginPath();
+  if (below) {
+    ctx.moveTo(tipX - 13, ly + 2);
+    ctx.lineTo(tipX + 13, ly + 2);
+    ctx.lineTo(center.x, center.y + cell * 1.1);
+  } else {
+    ctx.moveTo(tipX - 13, ly + pillH - 2);
+    ctx.lineTo(tipX + 13, ly + pillH - 2);
+    ctx.lineTo(center.x, center.y - cell * 1.1);
+  }
+  ctx.closePath();
+  ctx.fill();
   ctx.fillStyle = "#fff8e2";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(label, lx + w / 2, ly + 22);
+  ctx.fillText(label, lx + w / 2, ly + pillH / 2 + 1);
   ctx.restore();
 }
 
@@ -660,25 +692,28 @@ function drawCompass(ctx, x, y, r) {
   ctx.restore();
 }
 
+// The event banner is a slim strip hugging the board's bottom
+// edge, semi-transparent: it announces the last tool move without
+// paving over the corridors (or the route to the exit) behind it.
 function drawBanner(ctx, state, now) {
   const text = state.bannerOverride || (bannerVisible(state.tide, now) ? state.tide.banner : "");
   if (!text) return;
   ctx.save();
-  ctx.font = "bold 24px Georgia, serif";
-  const w = ctx.measureText(text).width + 44;
+  ctx.font = "bold 20px Georgia, serif";
+  const w = ctx.measureText(text).width + 34;
   const x = BOARD.x + (BOARD.w - w) / 2;
-  const y = BOARD.y + BOARD.h - 56;
-  ctx.fillStyle = "rgba(46,32,14,0.92)";
+  const y = BOARD.y + BOARD.h - 42;
+  ctx.fillStyle = "rgba(46,32,14,0.88)";
   ctx.strokeStyle = "#f0b43c";
   ctx.lineWidth = 2.5;
   ctx.beginPath();
-  ctx.roundRect(x, y, w, 44, 10);
+  ctx.roundRect(x, y, w, 36, 10);
   ctx.fill();
   ctx.stroke();
   ctx.fillStyle = "#ffe9b0";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(text, x + w / 2, y + 23);
+  ctx.fillText(text, x + w / 2, y + 19);
   ctx.restore();
 }
 
@@ -690,13 +725,13 @@ function drawToolRow(ctx, row, y) {
   ctx.strokeStyle = row.active ? "#c47b21" : "rgba(122,92,46,0.55)";
   ctx.lineWidth = row.active ? 2.4 : 1.4;
   ctx.beginPath();
-  ctx.roundRect(x, y, w, 26, 8);
+  ctx.roundRect(x, y, w, 24, 8);
   ctx.fill();
   ctx.stroke();
   // Key pill: the button, named.
   ctx.fillStyle = "#2e200e";
   ctx.beginPath();
-  ctx.roundRect(x + 7, y + 3, 36, 20, 6);
+  ctx.roundRect(x + 7, y + 2, 36, 20, 6);
   ctx.fill();
   ctx.fillStyle = "#ffe9b0";
   ctx.font = "bold 15px Georgia, serif";
@@ -777,7 +812,7 @@ function drawHeader(ctx, state) {
 // proof of completion without covering the finished maze.
 function drawResultCard(ctx, state) {
   const won = state.phase !== "lost";
-  const box = { x: PANEL.x + 14, y: PANEL.y + 194, w: PANEL.w - 28, h: 186 };
+  const box = { x: PANEL.x + 14, y: PANEL.y + 206, w: PANEL.w - 28, h: 174 };
   const cx = box.x + box.w / 2;
   ctx.save();
   ctx.fillStyle = "#fff6dc";
@@ -805,33 +840,33 @@ function drawResultCard(ctx, state) {
       ? "Harbor " + formatClock(state.tide.elapsed) + " · GRADE " + state.grade
       : "Gauge full · " + chartPercent(state.inkMap) + "% charted",
     cx,
-    box.y + 66,
+    box.y + 60,
   );
   ctx.font = "bold 20px Georgia, serif";
   ctx.fillText(
     "◆ " + litCount(state.chart.beacons) + "/" + state.chart.beacons.length +
       " beacons · ⚓ " + state.anchors + " left",
     cx,
-    box.y + 96,
+    box.y + 86,
   );
   ctx.fillText(
     chartPercent(state.inkMap) + "% charted · " +
       state.tide.sluicesTurned + " sluices turned",
     cx,
-    box.y + 124,
+    box.y + 110,
   );
   ctx.fillStyle = "#14555c";
   ctx.fillText(
     state.tide.wrongTurns + " wrong turns · score " + state.score,
     cx,
-    box.y + 152,
+    box.y + 134,
   );
   ctx.font = "italic 17px Georgia, serif";
   ctx.fillStyle = "#6e4f22";
   ctx.fillText(
     state.phase === "chart-done" ? "Press Enter for the next chart" : "Press R to chart it again",
     cx,
-    box.y + 175,
+    box.y + 156,
   );
   ctx.restore();
 }
@@ -853,17 +888,18 @@ function drawPanel(ctx, state) {
   ctx.textAlign = "center";
   ctx.fillStyle = INK_BROWN;
   ctx.font = "bold 22px Georgia, serif";
-  ctx.fillText("SLACKWATER CHART", PANEL.x + PANEL.w / 2, PANEL.y + 25);
+  ctx.fillText("SLACKWATER CHART", PANEL.x + PANEL.w / 2, PANEL.y + 23);
   ctx.font = "italic 13px Georgia, serif";
   ctx.fillStyle = "#6e4f22";
-  ctx.fillText(chart.spec.name, PANEL.x + PANEL.w / 2, PANEL.y + 41);
-  // The minimap is the panel's main event now, and it says so:
-  // a navy label naming the mechanic and the filled share, then
-  // the map itself at board aspect (270x112, was a 270x64 strip).
-  const mapLabelY = PANEL.y + 46;
+  ctx.fillText(chart.spec.name, PANEL.x + PANEL.w / 2, PANEL.y + 38);
+  // The minimap is the panel's main event, and it says so: a navy
+  // label naming the mechanic and the filled share, then the map
+  // itself, enlarged to 282x132 (was 270x112) so the filled navy
+  // network reads as a map filling in, even shrunk to thumbnail.
+  const mapLabelY = PANEL.y + 42;
   ctx.fillStyle = "#04263f";
   ctx.beginPath();
-  ctx.roundRect(PANEL.x + 14, mapLabelY, PANEL.w - 28, 25, 8);
+  ctx.roundRect(PANEL.x + 8, mapLabelY, PANEL.w - 16, 24, 8);
   ctx.fill();
   ctx.font = "bold 16px Georgia, serif";
   const mapWords = "MAP FILLS AS YOU SAIL — ";
@@ -871,18 +907,18 @@ function drawPanel(ctx, state) {
   const mapTextW = ctx.measureText(mapWords + mapPct).width;
   ctx.textAlign = "left";
   ctx.fillStyle = "#fff8e2";
-  ctx.fillText(mapWords, PANEL.x + PANEL.w / 2 - mapTextW / 2, mapLabelY + 18);
+  ctx.fillText(mapWords, PANEL.x + PANEL.w / 2 - mapTextW / 2, mapLabelY + 17);
   ctx.fillStyle = "#ffd66e";
   ctx.fillText(
     mapPct,
     PANEL.x + PANEL.w / 2 - mapTextW / 2 + ctx.measureText(mapWords).width,
-    mapLabelY + 18,
+    mapLabelY + 17,
   );
   drawMinimap(ctx, chart, inkMap, state.boat, {
-    x: PANEL.x + 14,
-    y: PANEL.y + 74,
-    w: PANEL.w - 28,
-    h: 112,
+    x: PANEL.x + 8,
+    y: PANEL.y + 68,
+    w: PANEL.w - 16,
+    h: 132,
   });
   // Run over: the result card takes the panel's lower half, so the
   // finished maze itself stays fully visible on the board.
@@ -902,12 +938,12 @@ function drawPanel(ctx, state) {
       ? "⚓ TIDE HELD · " + seconds + "s left"
       : "TIDE · " + seconds + "s left",
     PANEL.x + 16,
-    PANEL.y + 200,
+    PANEL.y + 214,
   );
   ctx.textAlign = "right";
   ctx.fillStyle = INK_BROWN;
-  ctx.fillText("GAUGE " + tidePercent(tide) + "%", PANEL.x + PANEL.w - 16, PANEL.y + 200);
-  const gauge = { x: PANEL.x + 14, y: PANEL.y + 206, w: PANEL.w - 28, h: 12 };
+  ctx.fillText("GAUGE " + tidePercent(tide) + "%", PANEL.x + PANEL.w - 16, PANEL.y + 214);
+  const gauge = { x: PANEL.x + 14, y: PANEL.y + 219, w: PANEL.w - 28, h: 11 };
   ctx.fillStyle = "#dcc794";
   ctx.strokeStyle = INK_BROWN;
   ctx.lineWidth = 2;
@@ -959,7 +995,7 @@ function drawPanel(ctx, state) {
       active: tide.anchorHold > 0,
     },
   ];
-  rows.forEach((row, i) => drawToolRow(ctx, row, PANEL.y + 222 + i * 31));
+  rows.forEach((row, i) => drawToolRow(ctx, row, PANEL.y + 234 + i * 28));
   // Exit lock state, impossible to miss.
   ctx.fillStyle = open ? "#1d7a4a" : "#b3402a";
   ctx.beginPath();

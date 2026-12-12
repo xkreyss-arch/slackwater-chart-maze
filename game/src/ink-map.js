@@ -67,9 +67,9 @@ export function isInked(inkMap, x, y) {
 // the tag flips to whichever side of the marker has room.
 function drawMarkerTag(ctx, box, mx, my, text, bg, yOffset) {
   ctx.save();
-  ctx.font = "bold 11px Georgia, serif";
-  const w = ctx.measureText(text).width + 12;
-  const h = 17;
+  ctx.font = "bold 12.5px Georgia, serif";
+  const w = ctx.measureText(text).width + 13;
+  const h = 19;
   let x = mx + 11;
   if (x + w > box.x + box.w - 3) x = mx - 11 - w;
   x = Math.max(box.x + 3, Math.min(x, box.x + box.w - w - 3));
@@ -89,36 +89,38 @@ function drawMarkerTag(ctx, box, mx, my, text, bg, yOffset) {
 }
 
 // Draw the panel minimap, big enough to read as a map in its own
-// right: uncharted water a pale sketch, charted water filled in
-// near-black navy ink, so the filled share is unmistakable at a
-// glance. YOU is a red dot with a red tag; HARBOR is a red anchor
-// badge with its own tag. The filled share is the point.
+// right: land a mid tan, uncharted water a near-white fog sketch,
+// charted water filled in saturated navy and drawn with a bleed
+// so the filled network is thick and unmistakable — the map
+// visibly fills as you sail, never a blank panel. YOU is a red
+// dot with a red tag; HARBOR is a red anchor badge with its tag.
 export function drawMinimap(ctx, chart, inkMap, boat, box) {
   const cellW = box.w / chart.cols;
   const cellH = box.h / chart.rows;
   ctx.save();
-  ctx.fillStyle = "#e9dcbc";
+  ctx.fillStyle = "#f4e8c8";
   ctx.fillRect(box.x, box.y, box.w, box.h);
   for (let y = 0; y < chart.rows; y++) {
     for (let x = 0; x < chart.cols; x++) {
       const px = box.x + x * cellW;
       const py = box.y + y * cellH;
       if (!chart.water.has(cellKey(x, y))) {
-        ctx.fillStyle = "#dbb978";
+        ctx.fillStyle = "#c69f57";
         ctx.fillRect(px, py, cellW + 0.5, cellH + 0.5);
       } else if (isInked(inkMap, x, y)) {
-        // Charted: solid, pekat navy — the ink that proves the run.
-        ctx.fillStyle = "#04263f";
-        ctx.fillRect(px, py, cellW + 0.5, cellH + 0.5);
+        // Charted: solid saturated navy, bled ~1px past the cell
+        // so the filled channels stay chunky at thumbnail size.
+        ctx.fillStyle = "#063a75";
+        ctx.fillRect(px - 0.7, py - 0.7, cellW + 1.4, cellH + 1.4);
       } else {
-        // Not yet sailed: pale ghost-teal sketch, clearly unfilled.
-        ctx.fillStyle = "#a9cfc0";
+        // Not yet sailed: near-white fog, clearly unfilled.
+        ctx.fillStyle = "#e3ecdd";
         ctx.fillRect(px, py, cellW + 0.5, cellH + 0.5);
       }
     }
   }
   ctx.strokeStyle = "#5a3d16";
-  ctx.lineWidth = 3;
+  ctx.lineWidth = 3.5;
   ctx.strokeRect(box.x, box.y, box.w, box.h);
   const hx = box.x + (chart.harbor.x + 0.5) * cellW;
   const hy = box.y + (chart.harbor.y + 0.5) * cellH;
@@ -128,14 +130,14 @@ export function drawMinimap(ctx, chart, inkMap, boat, box) {
   // HARBOR anchor badge: red disc, white ring, white anchor glyph.
   ctx.fillStyle = "#fff8e2";
   ctx.beginPath();
-  ctx.arc(hx, hy, 11.5, 0, Math.PI * 2);
+  ctx.arc(hx, hy, 13, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillStyle = "#b3402a";
   ctx.beginPath();
-  ctx.arc(hx, hy, 9.5, 0, Math.PI * 2);
+  ctx.arc(hx, hy, 11, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillStyle = "#fff8e2";
-  ctx.font = "bold 13px Georgia, serif";
+  ctx.font = "bold 15px Georgia, serif";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillText("⚓", hx, hy + 0.5);
@@ -146,11 +148,11 @@ export function drawMinimap(ctx, chart, inkMap, boat, box) {
   if (!together) {
     ctx.fillStyle = "#fff8e2";
     ctx.beginPath();
-    ctx.arc(bx, by, 9, 0, Math.PI * 2);
+    ctx.arc(bx, by, 10.5, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = "#d42a1e";
     ctx.beginPath();
-    ctx.arc(bx, by, 7, 0, Math.PI * 2);
+    ctx.arc(bx, by, 8.5, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = "#fff8e2";
     ctx.beginPath();
