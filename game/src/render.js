@@ -538,7 +538,56 @@ function drawPlankBridge(ctx, bar, geo) {
   const labelAt = bar.axis === "ns"
     ? { x: center.x + cell * 2.1, y: center.y }
     : { x: center.x, y: center.y - cell * 1.05 };
-  drawLabelPill(ctx, "PLANK laid", labelAt.x, labelAt.y, "#6e4a1e", 17);
+  drawLabelPill(ctx, "PLANK laid · B lift", labelAt.x, labelAt.y, "#6e4a1e", 17);
+}
+
+// A sluice-cut canal: bright new water with gold banks through the
+// sandbar it replaced, labelled so the redrawn route reads at a
+// glance. A silted canal site keeps a pale silt scar, proof the
+// route can be cut open again by turning the same sluice.
+function drawSluiceCanal(ctx, gate, geo) {
+  const site = gate.canalSite;
+  if (!site) return;
+  const cell = geo.cell;
+  const center = geo.center(site.x, site.y);
+  ctx.save();
+  ctx.translate(center.x, center.y);
+  if (site.axis === "ns") ctx.rotate(Math.PI / 2);
+  if (gate.canalCut) {
+    ctx.fillStyle = "#0e7d8c";
+    ctx.fillRect(-cell * 1.5, -cell * 0.34, cell * 3, cell * 0.68);
+    ctx.strokeStyle = "#f0b43c";
+    ctx.lineWidth = 3.4;
+    ctx.beginPath();
+    ctx.moveTo(-cell * 1.5, -cell * 0.34);
+    ctx.lineTo(cell * 1.5, -cell * 0.34);
+    ctx.moveTo(-cell * 1.5, cell * 0.34);
+    ctx.lineTo(cell * 1.5, cell * 0.34);
+    ctx.stroke();
+    ctx.strokeStyle = "rgba(255,248,226,0.85)";
+    ctx.lineWidth = 2.4;
+    ctx.setLineDash([7, 5]);
+    ctx.beginPath();
+    ctx.moveTo(-cell * 1.4, 0);
+    ctx.lineTo(cell * 1.4, 0);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  } else if (gate.turns > 0) {
+    ctx.fillStyle = "rgba(201,178,128,0.9)";
+    ctx.fillRect(-cell * 0.5, -cell * 0.34, cell, cell * 0.68);
+    ctx.strokeStyle = "rgba(138,90,30,0.7)";
+    ctx.lineWidth = 2;
+    ctx.setLineDash([5, 4]);
+    ctx.strokeRect(-cell * 0.5, -cell * 0.34, cell, cell * 0.68);
+    ctx.setLineDash([]);
+  }
+  ctx.restore();
+  if (gate.canalCut) {
+    const labelAt = site.axis === "ns"
+      ? { x: center.x + cell * 2.2, y: center.y }
+      : { x: center.x, y: center.y + (site.y <= 1 ? cell * 1.05 : -cell * 1.05) };
+    drawLabelPill(ctx, "NEW CANAL cut", labelAt.x, labelAt.y, "#0e5a66", 17);
+  }
 }
 
 // Position labels at judge size: START where the run began, YOU on
@@ -657,7 +706,7 @@ function drawToolRow(ctx, row, y) {
   // Tool name alone on the row, centered vertically.
   ctx.textAlign = "left";
   ctx.fillStyle = INK_BROWN;
-  ctx.font = "bold 17px Georgia, serif";
+  ctx.font = "bold " + (row.name.length > 13 ? 15 : 17) + "px Georgia, serif";
   ctx.fillText(row.name, x + 52, y + 14);
   // Count, big, with its unit beside it on the same line.
   ctx.textAlign = "right";
@@ -876,18 +925,18 @@ function drawPanel(ctx, state) {
   const rows = [
     {
       key: "E",
-      name: "SLUICE WHEEL",
-      effect: "turns gate · reverses current",
+      name: "SLUICE CUTS CANAL",
+      effect: "cuts new canal · reverses current",
       count: tide.sluicesTurned + "/" + chart.gates.length,
-      unit: "turned",
+      unit: "",
       active: false,
     },
     {
       key: "B",
-      name: "PLANK BRIDGE",
-      effect: "lay plank · opens shortcut",
+      name: "PLANK LIFT & MOVE",
+      effect: "lay, lift & relay plank shortcut",
       count: "×" + state.planks,
-      unit: (chart.sandbars || []).filter((b) => b.laid).length + " laid",
+      unit: "",
       active: (chart.sandbars || []).some(
         (b) => !b.laid &&
           Math.abs(b.x - state.boat.x) + Math.abs(b.y - state.boat.y) <= 3,
@@ -940,7 +989,7 @@ function drawFooter(ctx, state) {
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillText(
-    "3 charts · B plank bridges sandbar · E sluice reverses current · Q anchor 6s · ◆ unlocks harbor · WRONG TURN −4 INK · WASD sail",
+    "3 charts · B plank lay/lift/move · E sluice cuts NEW CANAL · Q anchor 6s · ◆ harbor · WRONG TURN −4 INK · WASD sail",
     FOOTER.x + FOOTER.w / 2,
     FOOTER.y + FOOTER.h / 2 + 1,
   );
@@ -990,6 +1039,7 @@ export function drawGame(ctx, state, now) {
       Math.abs(gate.x - state.boat.x) + Math.abs(gate.y - state.boat.y) <= 3;
     drawSluiceGate(ctx, gate, geo.center(gate.x, gate.y), geo.cell, now, near);
   }
+  for (const gate of state.chart.gates) drawSluiceCanal(ctx, gate, geo);
   for (const bar of state.chart.sandbars || []) {
     if (bar.laid) drawPlankBridge(ctx, bar, geo);
   }

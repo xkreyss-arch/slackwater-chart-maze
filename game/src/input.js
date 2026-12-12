@@ -1,7 +1,7 @@
-// input.js — helm controls: WASD / arrow keys sail, B lays a plank bridge,
-// Q drops anchor, E or Space
-// turns the nearest sluice gate, mouse clicks a gate to turn it or
-// clicks water to chart a course there. One job: keyboard + mouse.
+// input.js — helm controls: WASD / arrow keys sail, B lays or lifts
+// a movable plank bridge, Q drops anchor, E or Space turns the
+// nearest sluice gate (cutting or silting its canal), mouse clicks
+// a gate, a plank or water. One job: keyboard + mouse.
 
 const KEY_DIRS = {
   ArrowUp: { dx: 0, dy: -1, name: "north", axis: "ns" },

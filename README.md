@@ -1,9 +1,12 @@
 # SLACKWATER CHART
 
-Lay a plank bridge across a sandbar to open a shortcut, turn a sluice
-gate to reverse the current, light beacons to unlock the harbor, drop
-anchor to hold the tide, and ink the water route home before the tide
-gauge fills. A wrong turn into a dead channel burns 4 ink.
+Lay a plank bridge across a sandbar to open a shortcut — then lift
+it back and relay it elsewhere as the tide turns. Turn a sluice gate
+to cut a brand-new canal through a sandbar (or silt it shut again)
+while every current reverses. Light beacons to unlock the harbor,
+drop anchor to hold the tide, and ink the water route home before
+the tide gauge fills. A wrong turn into a dead channel burns 4 ink.
+The tools do not spend counters; they redraw the maze itself.
 
 You are the chart-keeper of a small sailing boat in a parchment
 archipelago. The maze is the water: channels wind between islands,
@@ -18,8 +21,13 @@ beacons, ink and score, all in large type on the panel.
 
 - **WASD / arrow keys** — sail one channel at a time (hold to keep sailing).
 - **Mouse click a sluice wheel** (or press **E** / **Space** near one) —
-  rotate that gate 90 degrees. Its open axis flips, shutting one route
-  and opening another, and **every current arrow on the chart reverses**.
+  rotate that gate 90 degrees. It **cuts a new canal** through its
+  sandbar, joining two channels that needed a long sail around (the
+  gold-banked `NEW CANAL cut` water), its open axis flips, and
+  **every current arrow on the chart reverses**. Turn the same
+  sluice again and the canal **silts shut**, restoring the old
+  route. Which sluice you turn chooses where the new route appears,
+  but the reversed current is the price everywhere.
 - **Mouse click water** — chart a course there and sail it automatically.
 - **Currents** (white arrows) push your hull one extra channel when you
   enter them. After a sluice turn they push the other way — the same
@@ -28,11 +36,14 @@ beacons, ink and score, all in large type on the panel.
   the harbor stays locked until all but one are lit (the panel and
   the harbor label both show `HARBOR needs ◆x/y`). Lighting one also
   refills ink and eases the tide back.
-- **B — lay a plank bridge** (or click a dashed sandbar near you):
-  you carry a limited stock of planks. Laying one across a narrow
-  sandbar joins the two channels it separates and opens a shortcut
-  route that was land a second ago — the boards stay on the chart,
-  labelled `PLANK laid`, and the panel counts stock left vs laid.
+- **B — lay, lift and move a plank bridge** (or click a dashed
+  sandbar / a laid plank near you): you carry a limited stock of
+  planks. Laying one across a narrow sandbar joins the two channels
+  it separates and opens a shortcut route that was land a second
+  ago, labelled `PLANK laid · B lift`. Press **B** beside it again
+  to **lift it back into stock** — the shortcut closes — and relay
+  the same boards across a different sandbar. One plank, redrawn
+  routes all run long; the panel counts stock left vs laid.
 - **Q — drop anchor**: freezes the tide gauge and the currents for
   6 seconds. Anchor stock is limited per chart (panel: DROP ANCHOR).
 - **Wrong turns cost**: entering a dead-end channel burns 4 ink, and
@@ -58,12 +69,14 @@ via `buildDossier` from `vendor/makefun-game.ts`.
 
 - `game/src/chart-gen.js` — archipelago generation: carve channels,
   place harbor, sluice gates and current cells from a seed.
-- `game/src/tide.js` — tide gauge, sluice turning, current reversal,
-  wrong-turn ink cost.
+- `game/src/tide.js` — tide gauge, sluice canal cutting/silting
+  (`cutSluiceCanalThroughSandbar`, `siltOldChannelShut`), current
+  reversal, wrong-turn ink cost.
 - `game/src/ink-map.js` — inked channels, chart percent, minimap, trail.
 - `game/src/beacons.js` — beacon placement and lighting rewards.
 - `game/src/planks.js` — sandbar sites scored by the sail they save,
-  plank stock and bridge laying.
+  reversible plank laying/lifting/relaying
+  (`liftPlankBackToStock`, `relayPlankToNewSandbar`).
 - `game/src/render.js` — parchment chart, islands, gates, lighthouse,
   boat, HUD panel and footer receipt strip.
 - `game/src/input.js` — keyboard helm and mouse gate/course clicks.

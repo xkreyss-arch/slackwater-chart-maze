@@ -13,7 +13,10 @@ import {
 } from "./tide.js";
 import { createInkMap, inkCell, inkSoundings, chartPercent } from "./ink-map.js";
 import { placeBeacons, beaconAt, lightBeacon, litCount, harborNeed, harborOpen } from "./beacons.js";
-import { placeSandbars, sandbarAt, nearestSandbar, layPlank, laidCount } from "./planks.js";
+import {
+  placeSandbars, sandbarAt, nearestSandbar, layPlank, laidCount,
+  nearestLaidPlank, liftPlankBackToStock,
+} from "./planks.js";
 import { drawGame, boardGeometry, VIEW_W, VIEW_H } from "./render.js";
 import { bindHelm, nearestGate } from "./input.js";
 import { createChartAudio } from "./audio.js";
@@ -214,13 +217,41 @@ function dropAnchorTool() {
   course = [];
 }
 
-// Lay a carried plank across a nearby sandbar: the bridge joins two
-// channels and opens a shortcut route that was land a second ago.
+// Lift a laid plank back into stock: the shortcut closes and the
+// same boards can be relayed across another sandbar. The plank is
+// a movable piece of the maze, not a spent counter.
+function liftPlankTool(bar) {
+  if (!liftPlankBackToStock(state.chart, bar)) return;
+  state.planks += 1;
+  showBanner(
+    state.tide,
+    "PLANK LIFTED — shortcut closed, B relays it elsewhere",
+    nowSeconds(),
+    2.6,
+  );
+  audio.sluiceCreak();
+  course = [];
+  state.score = computeScore();
+}
+
+// B is one reversible verb: beside a laid plank it lifts it back;
+// beside an unbridged sandbar it lays one, joining two channels
+// into a shortcut route that was land a second ago.
 function layPlankTool(clicked) {
   if (state.phase !== "play") return;
-  const bar = clicked && !clicked.laid
-    ? clicked
-    : nearestSandbar(state.chart, state.boat, 3);
+  if (clicked && clicked.laid) {
+    const d = Math.abs(clicked.x - state.boat.x) + Math.abs(clicked.y - state.boat.y);
+    if (d <= 3) liftPlankTool(clicked);
+    else showBanner(state.tide, "TOO FAR TO LIFT — sail beside the plank, press B", nowSeconds(), 2.4);
+    return;
+  }
+  const laidNear = nearestLaidPlank(state.chart, state.boat, 2);
+  const unlaidNear = nearestSandbar(state.chart, state.boat, 3);
+  if (laidNear && (!unlaidNear || state.planks <= 0)) {
+    liftPlankTool(laidNear);
+    return;
+  }
+  const bar = clicked && !clicked.laid ? clicked : unlaidNear;
   if (!bar) {
     showBanner(state.tide, "NO SANDBAR NEAR — sail to a dashed sandbar, press B", nowSeconds(), 2.4);
     audio.bumpShore();
@@ -233,14 +264,14 @@ function layPlankTool(clicked) {
     return;
   }
   if (state.planks <= 0) {
-    showBanner(state.tide, "NO PLANKS LEFT — the long way round it is", nowSeconds(), 2.4);
+    showBanner(state.tide, "NO PLANKS LEFT — B beside a laid plank lifts it back", nowSeconds(), 2.4);
     audio.bumpShore();
     return;
   }
   state.planks -= 1;
   layPlank(state.chart, bar);
   inkCell(state.inkMap, bar.x, bar.y, false);
-  showBanner(state.tide, "PLANK LAID — shortcut route open", nowSeconds(), 2.6);
+  showBanner(state.tide, "PLANK LAID — shortcut open, B lifts & moves it", nowSeconds(), 2.6);
   audio.sluiceCreak();
   course = [];
   state.score = computeScore();
@@ -248,7 +279,19 @@ function layPlankTool(clicked) {
 
 function turnGate(gate) {
   if (!gate || state.phase !== "play") return;
-  turnSluiceGate(state.tide, gate, nowSeconds());
+  // Never silt a canal shut under the hull.
+  if (
+    gate.canalCut && gate.canalSite &&
+    state.boat.x === gate.canalSite.x && state.boat.y === gate.canalSite.y
+  ) {
+    showBanner(state.tide, "CANAL OCCUPIED — sail clear before silting it", nowSeconds(), 2.4);
+    audio.bumpShore();
+    return;
+  }
+  turnSluiceGate(state.tide, gate, nowSeconds(), state.chart);
+  if (gate.canalCut && gate.canalSite) {
+    inkCell(state.inkMap, gate.canalSite.x, gate.canalSite.y, false);
+  }
   audio.sluiceCreak();
   course = [];
 }
@@ -314,7 +357,7 @@ function startLevel(levelIndex) {
       const gate = gateAt(state.chart, x, y);
       const bar = sandbarAt(state.chart, x, y);
       if (gate) turnGate(gate);
-      else if (bar && !bar.laid) layPlankTool(bar);
+      else if (bar) layPlankTool(bar);
       else chartCourseTo(x, y);
     },
     onPanelClick() {
@@ -379,7 +422,7 @@ function presetShot(kind) {
     state.inkMap.amount = 74;
     state.chart.beacons.forEach((b, i) => { b.lit = i < 3; });
     presetLayPlank();
-    state.bannerOverride = "B lays a PLANK — shortcut route open";
+    state.bannerOverride = "B lays a PLANK — B again lifts & moves it";
   } else if (kind === "gate") {
     state = newRun(1, 3475);
     sailAlongSolution(0.38);
@@ -391,9 +434,13 @@ function presetShot(kind) {
           (Math.abs(b.x - state.boat.x) + Math.abs(b.y - state.boat.y)),
       )[0];
     inkSoundings(state.inkMap, state.chart, gate.x, gate.y, 1);
-    gate.axis = gate.axis === "ew" ? "ns" : "ew";
-    gate.turns = 1;
-    state.tide.currentSign = -1;
+    // A real sluice turn through the play code path: it cuts this
+    // gate's new canal through its sandbar and reverses currents.
+    turnSluiceGate(state.tide, gate, 0, state.chart);
+    if (gate.canalSite) {
+      inkCell(state.inkMap, gate.canalSite.x, gate.canalSite.y, false);
+      inkSoundings(state.inkMap, state.chart, gate.canalSite.x, gate.canalSite.y, 1);
+    }
     state.tide.sluicesTurned = 3;
     state.tide.wrongTurns = 2;
     state.tide.secondsLeft = state.tide.secondsTotal - 121;
@@ -401,7 +448,7 @@ function presetShot(kind) {
     state.inkMap.amount = 58;
     state.chart.beacons.forEach((b, i) => { b.lit = i < 2; });
     state.anchors = 2;
-    state.bannerOverride = "TIDE TURNING — sluices reverse the current";
+    state.bannerOverride = "SLUICE CUT A NEW CANAL — old route redrawn";
   } else if (kind === "big") {
     state = newRun(2, 9021);
     sailAlongSolution(0.42);

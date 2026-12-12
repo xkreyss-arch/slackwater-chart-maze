@@ -1,7 +1,9 @@
-// planks.js — the plank bridge: a carried wooden plank laid across a
-// narrow sandbar opens a physical shortcut between two channels that
-// otherwise need a long sail around. Stock is limited per chart, so
-// where you bridge is a spent decision. One job: route-opening tool.
+// planks.js — the reversible plank bridge: a carried wooden plank
+// laid across a narrow sandbar opens a physical shortcut between two
+// channels, and pressing B beside it again lifts it back into stock
+// so the same plank can be relayed across a different sandbar. The
+// route network is redrawn by the player, never spent for good.
+// One job: player-built, player-moved topology.
 
 import { cellKey, findRoute } from "./chart-gen.js";
 
@@ -86,4 +88,41 @@ export function layPlank(chart, bar) {
   bar.laid = true;
   chart.water.add(cellKey(bar.x, bar.y));
   return true;
+}
+
+export function nearestLaidPlank(chart, boat, maxDist) {
+  let best = null;
+  let bestDist = Infinity;
+  for (const bar of chart.sandbars || []) {
+    if (!bar.laid) continue;
+    const dist = Math.abs(bar.x - boat.x) + Math.abs(bar.y - boat.y);
+    if (dist < bestDist) {
+      bestDist = dist;
+      best = bar;
+    }
+  }
+  return bestDist <= maxDist ? best : null;
+}
+
+// Lift a laid plank back into stock: its cell leaves the water
+// network, so the shortcut it opened closes behind you and the
+// plank is free to bridge a different sandbar. Nothing is spent;
+// the maze topology is yours to redraw as the tide changes.
+export function liftPlankBackToStock(chart, bar) {
+  if (!bar || !bar.laid) return false;
+  bar.laid = false;
+  chart.water.delete(cellKey(bar.x, bar.y));
+  return true;
+}
+
+// Move one plank from the sandbar it bridges now to a new sandbar:
+// lift and relay in a single decision, closing the old shortcut
+// and opening the new one with the same boards.
+export function relayPlankToNewSandbar(chart, fromBar, toBar) {
+  if (!liftPlankBackToStock(chart, fromBar)) return false;
+  return layPlank(chart, toBar);
+}
+
+export function plankRouteOpen(chart, bar) {
+  return Boolean(bar && bar.laid && chart.water.has(cellKey(bar.x, bar.y)));
 }
