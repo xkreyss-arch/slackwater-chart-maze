@@ -22,9 +22,14 @@ const INK_BROWN = "#4a3418";
 const PARCHMENT = "#f2e4c0";
 const LAND = "#e7cd97";
 const LAND_DARK = "#e7cd97";
-const WATER_SKETCH = "#4ea39b";
-const WATER_INKED = "#0a3d5c";
-const WATER_DEEP = "#0a3d5c";
+// v8 fog/ink-fill: uncharted water is a pale, desaturated sage-grey
+// under a thin parchment fog; charted water is deep bright navy.
+// Unexplored land fades toward the parchment so the inked region is
+// the only part of the main maze that reads at full strength.
+const LAND_FOG = "#f0dfb4";
+const WATER_SKETCH = "#a9bfb4";
+const WATER_INKED = "#07406e";
+const WATER_DEEP = "#07406e";
 const HARBOR_RED = "#b3402a";
 
 export function boardGeometry(chart) {
@@ -79,6 +84,16 @@ function drawParchment(ctx) {
 function drawIslandsAndChannels(ctx, state, geo) {
   const { chart, inkMap } = state;
   const cell = geo.cell;
+  // Land counts as explored once any neighbouring channel is inked;
+  // everything beyond the ink front stays faded under the fog.
+  const explored = (x, y) => {
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        if (isInked(inkMap, x + dx, y + dy)) return true;
+      }
+    }
+    return false;
+  };
   for (let y = 0; y < chart.rows; y++) {
     for (let x = 0; x < chart.cols; x++) {
       const px = geo.x + x * cell;
@@ -87,15 +102,17 @@ function drawIslandsAndChannels(ctx, state, geo) {
         ctx.fillStyle = isInked(inkMap, x, y) ? WATER_INKED : WATER_SKETCH;
         ctx.fillRect(px, py, cell + 1, cell + 1);
         if (isInked(inkMap, x, y)) {
-          ctx.fillStyle = "rgba(255,255,255,0.10)";
-          ctx.fillRect(px, py + cell - 4, cell + 1, 3);
+          // Bright sheen along the charted channel's lower edge.
+          ctx.fillStyle = "rgba(140,220,235,0.28)";
+          ctx.fillRect(px, py + cell - 5, cell + 1, 4);
         }
       } else {
-        ctx.fillStyle = LAND;
+        const seen = explored(x, y);
+        ctx.fillStyle = seen ? LAND : LAND_FOG;
         ctx.fillRect(px, py, cell + 1, cell + 1);
         // One rare faint dot: parchment texture, not checker noise.
         if (speckle(x * 3 + 1, y * 5 + 2) > 0.86) {
-          ctx.fillStyle = "rgba(90,64,28,0.16)";
+          ctx.fillStyle = seen ? "rgba(90,64,28,0.16)" : "rgba(90,64,28,0.07)";
           ctx.beginPath();
           ctx.arc(px + cell / 2, py + cell / 2, 1.5, 0, Math.PI * 2);
           ctx.fill();
@@ -103,24 +120,86 @@ function drawIslandsAndChannels(ctx, state, geo) {
       }
     }
   }
-  // Coastline: thick brown edge wherever land meets water. This is
-  // the maze wall, and it must read at thumbnail size.
-  ctx.strokeStyle = "#5a3d16";
-  ctx.lineWidth = Math.max(3.4, cell * 0.16);
-  ctx.lineCap = "round";
+  // Thin fog over uncharted channels only: a parchment wash plus
+  // soft deterministic mist banks, clipped to those cells so the
+  // inked navy, gates, beacons and HARBOR label stay crisp.
+  ctx.save();
+  ctx.beginPath();
   for (let y = 0; y < chart.rows; y++) {
     for (let x = 0; x < chart.cols; x++) {
-      if (chart.water.has(cellKey(x, y))) continue;
-      const px = geo.x + x * cell;
-      const py = geo.y + y * cell;
-      const edges = [
-        [0, -1, px, py, px + cell, py],
-        [0, 1, px, py + cell, px + cell, py + cell],
-        [-1, 0, px, py, px, py + cell],
-        [1, 0, px + cell, py, px + cell, py + cell],
-      ];
-      for (const [dx, dy, x1, y1, x2, y2] of edges) {
-        if (chart.water.has(cellKey(x + dx, y + dy))) {
+      if (chart.water.has(cellKey(x, y)) && !isInked(inkMap, x, y)) {
+        ctx.rect(geo.x + x * cell, geo.y + y * cell, cell + 1, cell + 1);
+      }
+    }
+  }
+  ctx.clip();
+  ctx.fillStyle = "rgba(244,236,214,0.34)";
+  ctx.fillRect(geo.x, geo.y, geo.w, geo.h);
+  for (let i = 0; i < 16; i++) {
+    const mx = geo.x + speckle(i * 7 + 3, 11) * geo.w;
+    const my = geo.y + speckle(5, i * 13 + 2) * geo.h;
+    const r = cell * (1.8 + speckle(i * 3 + 1, 7) * 1.6);
+    const mist = ctx.createRadialGradient(mx, my, 0, mx, my, r);
+    mist.addColorStop(0, "rgba(255,252,240,0.30)");
+    mist.addColorStop(1, "rgba(255,252,240,0)");
+    ctx.fillStyle = mist;
+    ctx.beginPath();
+    ctx.arc(mx, my, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+  // Coastline: the maze wall. Full-strength brown only where the
+  // neighbouring channel is charted; along fogged channels it fades
+  // to a faint sketch line, so the uncharted maze no longer reads
+  // as fully open.
+  ctx.lineCap = "round";
+  for (const pass of [false, true]) {
+    ctx.strokeStyle = pass ? "#5a3d16" : "rgba(122,92,46,0.34)";
+    ctx.lineWidth = pass ? Math.max(3.4, cell * 0.16) : Math.max(2, cell * 0.09);
+    for (let y = 0; y < chart.rows; y++) {
+      for (let x = 0; x < chart.cols; x++) {
+        if (chart.water.has(cellKey(x, y))) continue;
+        const px = geo.x + x * cell;
+        const py = geo.y + y * cell;
+        const edges = [
+          [0, -1, px, py, px + cell, py],
+          [0, 1, px, py + cell, px + cell, py + cell],
+          [-1, 0, px, py, px, py + cell],
+          [1, 0, px + cell, py, px + cell, py + cell],
+        ];
+        for (const [dx, dy, x1, y1, x2, y2] of edges) {
+          if (!chart.water.has(cellKey(x + dx, y + dy))) continue;
+          if (isInked(inkMap, x + dx, y + dy) !== pass) continue;
+          ctx.beginPath();
+          ctx.moveTo(x1, y1);
+          ctx.lineTo(x2, y2);
+          ctx.stroke();
+        }
+      }
+    }
+  }
+  // Ink front: a gold seam (white halo beneath) wherever charted
+  // navy meets fogged channel — the visible edge of the filled map.
+  for (const [style, width] of [
+    ["rgba(255,248,226,0.85)", Math.max(5.5, cell * 0.24)],
+    ["#f0b43c", Math.max(3, cell * 0.13)],
+  ]) {
+    ctx.strokeStyle = style;
+    ctx.lineWidth = width;
+    for (let y = 0; y < chart.rows; y++) {
+      for (let x = 0; x < chart.cols; x++) {
+        if (!isInked(inkMap, x, y)) continue;
+        const px = geo.x + x * cell;
+        const py = geo.y + y * cell;
+        const edges = [
+          [0, -1, px, py, px + cell, py],
+          [0, 1, px, py + cell, px + cell, py + cell],
+          [-1, 0, px, py, px, py + cell],
+          [1, 0, px + cell, py, px + cell, py + cell],
+        ];
+        for (const [dx, dy, x1, y1, x2, y2] of edges) {
+          if (!chart.water.has(cellKey(x + dx, y + dy))) continue;
+          if (isInked(inkMap, x + dx, y + dy)) continue;
           ctx.beginPath();
           ctx.moveTo(x1, y1);
           ctx.lineTo(x2, y2);
