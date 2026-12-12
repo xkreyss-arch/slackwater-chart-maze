@@ -422,7 +422,7 @@ function presetShot(kind) {
     state.inkMap.amount = 74;
     state.chart.beacons.forEach((b, i) => { b.lit = i < 3; });
     presetLayPlank();
-    state.bannerOverride = "B lays a PLANK — B again lifts & moves it";
+    state.bannerOverride = "PLANK laid — B lifts & moves it";
   } else if (kind === "gate") {
     state = newRun(1, 3475);
     sailAlongSolution(0.38);

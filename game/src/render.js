@@ -925,18 +925,18 @@ function drawPanel(ctx, state) {
   const rows = [
     {
       key: "E",
-      name: "SLUICE CUTS CANAL",
+      name: "SLUICE CANAL",
       effect: "cuts new canal · reverses current",
       count: tide.sluicesTurned + "/" + chart.gates.length,
-      unit: "",
+      unit: "turned",
       active: false,
     },
     {
       key: "B",
-      name: "PLANK LIFT & MOVE",
+      name: "MOVABLE PLANK",
       effect: "lay, lift & relay plank shortcut",
       count: "×" + state.planks,
-      unit: "",
+      unit: (chart.sandbars || []).filter((b) => b.laid).length + " laid",
       active: (chart.sandbars || []).some(
         (b) => !b.laid &&
           Math.abs(b.x - state.boat.x) + Math.abs(b.y - state.boat.y) <= 3,
@@ -989,7 +989,7 @@ function drawFooter(ctx, state) {
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillText(
-    "3 charts · B plank lay/lift/move · E sluice cuts NEW CANAL · Q anchor 6s · ◆ harbor · WRONG TURN −4 INK · WASD sail",
+    "3 charts · B plank lay/lift/move · E sluice cuts canal · Q anchor 6s · ◆ harbor · WRONG TURN −4 INK · WASD sail",
     FOOTER.x + FOOTER.w / 2,
     FOOTER.y + FOOTER.h / 2 + 1,
   );
