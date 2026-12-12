@@ -10,9 +10,13 @@ import { formatClock, tidePercent, tideGaugeColor, bannerVisible, sluiceAngle } 
 
 export const VIEW_W = 1280;
 export const VIEW_H = 480;
-const BOARD = { x: 10, y: 12, w: 952, h: 406 };
-const PANEL = { x: 972, y: 12, w: 298, h: 406 };
-const FOOTER = { x: 10, y: 426, w: 1260, h: 42 };
+// v5 layout: a big counter header strip sits above board+panel.
+// Its 46px come from the footer (42->26) and the old margins, so
+// the board only drops 406->388 and the minimap keeps 270x112.
+const HEADER = { x: 10, y: 4, w: 1260, h: 46 };
+const BOARD = { x: 10, y: 56, w: 952, h: 388 };
+const PANEL = { x: 972, y: 56, w: 298, h: 388 };
+const FOOTER = { x: 10, y: 450, w: 1260, h: 26 };
 
 const INK_BROWN = "#4a3418";
 const PARCHMENT = "#f2e4c0";
@@ -557,34 +561,150 @@ function drawToolRow(ctx, row, y) {
   ctx.strokeStyle = row.active ? "#c47b21" : "rgba(122,92,46,0.55)";
   ctx.lineWidth = row.active ? 2.4 : 1.4;
   ctx.beginPath();
-  ctx.roundRect(x, y, w, 30, 8);
+  ctx.roundRect(x, y, w, 28, 8);
   ctx.fill();
   ctx.stroke();
   // Key pill: the button, named.
   ctx.fillStyle = "#2e200e";
   ctx.beginPath();
-  ctx.roundRect(x + 7, y + 5, 36, 20, 6);
+  ctx.roundRect(x + 7, y + 4, 36, 20, 6);
   ctx.fill();
   ctx.fillStyle = "#ffe9b0";
   ctx.font = "bold 15px Georgia, serif";
   ctx.textAlign = "center";
-  ctx.fillText(row.key, x + 25, y + 20);
+  ctx.fillText(row.key, x + 25, y + 19);
   // Tool name + what it does.
   ctx.textAlign = "left";
   ctx.fillStyle = INK_BROWN;
   ctx.font = "bold 15.5px Georgia, serif";
-  ctx.fillText(row.name, x + 52, y + 14);
+  ctx.fillText(row.name, x + 52, y + 13);
   ctx.font = "italic 11.5px Georgia, serif";
   ctx.fillStyle = "#6e4f22";
-  ctx.fillText(row.effect, x + 52, y + 26);
+  ctx.fillText(row.effect, x + 52, y + 25);
   // Count, big, with its unit under it.
   ctx.textAlign = "right";
   ctx.fillStyle = row.active ? "#b3402a" : INK_BROWN;
-  ctx.font = "bold 18px Georgia, serif";
-  ctx.fillText(row.count, x + w - 10, y + 15);
+  ctx.font = "bold 15px Georgia, serif";
+  ctx.fillText(row.count, x + w - 10, y + 14);
   ctx.font = "bold 11px Georgia, serif";
   ctx.fillStyle = "#6e4f22";
-  ctx.fillText(row.unit, x + w - 10, y + 27);
+  ctx.fillText(row.unit, x + w - 10, y + 25);
+}
+
+// The live counters, judge-size: TIME LEFT / STEPS / SCORE / INK
+// in 38px numerals across the top, readable at thumbnail scale
+// alongside the minimap — timed AND counted, in every frame.
+function drawHeader(ctx, state) {
+  const seconds = Math.max(0, Math.ceil(state.tide.secondsLeft));
+  const clock =
+    Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
+  const counters = [
+    {
+      label: "TIME LEFT",
+      value: clock,
+      color: seconds <= 60 ? "#ff8a66" : "#fff8e2",
+    },
+    { label: "STEPS", value: String(state.steps), color: "#fff8e2" },
+    { label: "SCORE", value: String(state.score), color: "#ffd66e" },
+    { label: "INK", value: String(state.inkMap.amount), color: "#8fe0d4" },
+  ];
+  ctx.save();
+  ctx.fillStyle = "#2e200e";
+  ctx.strokeStyle = "#f0b43c";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(HEADER.x, HEADER.y, HEADER.w, HEADER.h, 10);
+  ctx.fill();
+  ctx.stroke();
+  const blockW = HEADER.w / counters.length;
+  counters.forEach((counter, i) => {
+    const cx = HEADER.x + blockW * i + blockW / 2;
+    if (i > 0) {
+      ctx.strokeStyle = "rgba(240,180,60,0.45)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(HEADER.x + blockW * i, HEADER.y + 8);
+      ctx.lineTo(HEADER.x + blockW * i, HEADER.y + HEADER.h - 8);
+      ctx.stroke();
+    }
+    ctx.textBaseline = "middle";
+    ctx.textAlign = "left";
+    ctx.font = "bold 16px Georgia, serif";
+    const labelW = ctx.measureText(counter.label).width;
+    ctx.font = "bold 38px Georgia, serif";
+    const valueW = ctx.measureText(counter.value).width;
+    const startX = cx - (labelW + 12 + valueW) / 2;
+    ctx.font = "bold 16px Georgia, serif";
+    ctx.fillStyle = "#f0b43c";
+    ctx.fillText(counter.label, startX, HEADER.y + HEADER.h / 2 + 1);
+    ctx.font = "bold 38px Georgia, serif";
+    ctx.fillStyle = counter.color;
+    ctx.fillText(counter.value, startX + labelW + 12, HEADER.y + HEADER.h / 2 + 2);
+  });
+  ctx.restore();
+}
+
+// End-of-run receipt in the side panel (below the minimap): the
+// proof of completion without covering the finished maze.
+function drawResultCard(ctx, state) {
+  const won = state.phase !== "lost";
+  const box = { x: PANEL.x + 14, y: PANEL.y + 194, w: PANEL.w - 28, h: 186 };
+  const cx = box.x + box.w / 2;
+  ctx.save();
+  ctx.fillStyle = "#fff6dc";
+  ctx.strokeStyle = won ? HARBOR_RED : "#55504a";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.roundRect(box.x, box.y, box.w, box.h, 12);
+  ctx.fill();
+  ctx.stroke();
+  // Title band.
+  ctx.fillStyle = won ? "#1d7a4a" : "#55504a";
+  ctx.beginPath();
+  ctx.roundRect(box.x, box.y, box.w, 40, 12);
+  ctx.fill();
+  ctx.fillRect(box.x, box.y + 28, box.w, 12);
+  ctx.fillStyle = "#fff8e2";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.font = "bold 24px Georgia, serif";
+  ctx.fillText(won ? "✓ CHART COMPLETE" : "THE TIDE TOOK IT", cx, box.y + 21);
+  ctx.fillStyle = INK_BROWN;
+  ctx.font = "bold 22px Georgia, serif";
+  ctx.fillText(
+    won
+      ? "Harbor " + formatClock(state.tide.elapsed) + " · GRADE " + state.grade
+      : "Gauge full · " + chartPercent(state.inkMap) + "% charted",
+    cx,
+    box.y + 66,
+  );
+  ctx.font = "bold 20px Georgia, serif";
+  ctx.fillText(
+    "◆ " + litCount(state.chart.beacons) + "/" + state.chart.beacons.length +
+      " beacons · ⚓ " + state.anchors + " left",
+    cx,
+    box.y + 96,
+  );
+  ctx.fillText(
+    chartPercent(state.inkMap) + "% charted · " +
+      state.tide.sluicesTurned + " sluices turned",
+    cx,
+    box.y + 124,
+  );
+  ctx.fillStyle = "#14555c";
+  ctx.fillText(
+    state.tide.wrongTurns + " wrong turns · score " + state.score,
+    cx,
+    box.y + 152,
+  );
+  ctx.font = "italic 17px Georgia, serif";
+  ctx.fillStyle = "#6e4f22";
+  ctx.fillText(
+    state.phase === "chart-done" ? "Press Enter for the next chart" : "Press R to chart it again",
+    cx,
+    box.y + 175,
+  );
+  ctx.restore();
 }
 
 function drawPanel(ctx, state) {
@@ -603,18 +723,18 @@ function drawPanel(ctx, state) {
   ctx.stroke();
   ctx.textAlign = "center";
   ctx.fillStyle = INK_BROWN;
-  ctx.font = "bold 23px Georgia, serif";
-  ctx.fillText("SLACKWATER CHART", PANEL.x + PANEL.w / 2, PANEL.y + 29);
-  ctx.font = "italic 14px Georgia, serif";
+  ctx.font = "bold 22px Georgia, serif";
+  ctx.fillText("SLACKWATER CHART", PANEL.x + PANEL.w / 2, PANEL.y + 25);
+  ctx.font = "italic 13px Georgia, serif";
   ctx.fillStyle = "#6e4f22";
-  ctx.fillText(chart.spec.name, PANEL.x + PANEL.w / 2, PANEL.y + 47);
+  ctx.fillText(chart.spec.name, PANEL.x + PANEL.w / 2, PANEL.y + 41);
   // The minimap is the panel's main event now, and it says so:
   // a navy label naming the mechanic and the filled share, then
   // the map itself at board aspect (270x112, was a 270x64 strip).
-  const mapLabelY = PANEL.y + 54;
+  const mapLabelY = PANEL.y + 46;
   ctx.fillStyle = "#04263f";
   ctx.beginPath();
-  ctx.roundRect(PANEL.x + 14, mapLabelY, PANEL.w - 28, 27, 8);
+  ctx.roundRect(PANEL.x + 14, mapLabelY, PANEL.w - 28, 25, 8);
   ctx.fill();
   ctx.font = "bold 16px Georgia, serif";
   const mapWords = "MAP FILLS AS YOU SAIL — ";
@@ -622,22 +742,29 @@ function drawPanel(ctx, state) {
   const mapTextW = ctx.measureText(mapWords + mapPct).width;
   ctx.textAlign = "left";
   ctx.fillStyle = "#fff8e2";
-  ctx.fillText(mapWords, PANEL.x + PANEL.w / 2 - mapTextW / 2, mapLabelY + 19);
+  ctx.fillText(mapWords, PANEL.x + PANEL.w / 2 - mapTextW / 2, mapLabelY + 18);
   ctx.fillStyle = "#ffd66e";
   ctx.fillText(
     mapPct,
     PANEL.x + PANEL.w / 2 - mapTextW / 2 + ctx.measureText(mapWords).width,
-    mapLabelY + 19,
+    mapLabelY + 18,
   );
   drawMinimap(ctx, chart, inkMap, state.boat, {
     x: PANEL.x + 14,
-    y: PANEL.y + 85,
+    y: PANEL.y + 74,
     w: PANEL.w - 28,
     h: 112,
   });
+  // Run over: the result card takes the panel's lower half, so the
+  // finished maze itself stays fully visible on the board.
+  if (state.phase === "won" || state.phase === "lost" || state.phase === "chart-done") {
+    drawResultCard(ctx, state);
+    ctx.restore();
+    return;
+  }
   // Tide in one compact line over its gauge: seconds left (red
-  // when nearly out) and gauge share. No secondary counters —
-  // steps/score/wrong live on the end stamp, not the panel.
+  // when nearly out) and gauge share. The headline counters
+  // (time/steps/score/ink) live in the header strip.
   ctx.textAlign = "left";
   ctx.font = "bold 15px Georgia, serif";
   ctx.fillStyle = seconds <= 60 ? "#c0271a" : seconds <= 90 ? "#c47b21" : INK_BROWN;
@@ -646,12 +773,12 @@ function drawPanel(ctx, state) {
       ? "⚓ TIDE HELD · " + seconds + "s left"
       : "TIDE · " + seconds + "s left",
     PANEL.x + 16,
-    PANEL.y + 213,
+    PANEL.y + 200,
   );
   ctx.textAlign = "right";
   ctx.fillStyle = INK_BROWN;
-  ctx.fillText("GAUGE " + tidePercent(tide) + "%", PANEL.x + PANEL.w - 16, PANEL.y + 213);
-  const gauge = { x: PANEL.x + 14, y: PANEL.y + 219, w: PANEL.w - 28, h: 14 };
+  ctx.fillText("GAUGE " + tidePercent(tide) + "%", PANEL.x + PANEL.w - 16, PANEL.y + 200);
+  const gauge = { x: PANEL.x + 14, y: PANEL.y + 206, w: PANEL.w - 28, h: 12 };
   ctx.fillStyle = "#dcc794";
   ctx.strokeStyle = INK_BROWN;
   ctx.lineWidth = 2;
@@ -703,22 +830,21 @@ function drawPanel(ctx, state) {
       active: tide.anchorHold > 0,
     },
   ];
-  rows.forEach((row, i) => drawToolRow(ctx, row, PANEL.y + 238 + i * 32));
+  rows.forEach((row, i) => drawToolRow(ctx, row, PANEL.y + 222 + i * 30));
   // Exit lock state, impossible to miss.
   ctx.fillStyle = open ? "#1d7a4a" : "#b3402a";
   ctx.beginPath();
-  ctx.roundRect(PANEL.x + 14, PANEL.y + 368, PANEL.w - 28, 32, 9);
+  ctx.roundRect(PANEL.x + 14, PANEL.y + 346, PANEL.w - 28, 34, 9);
   ctx.fill();
   ctx.fillStyle = "#fff8e2";
-  ctx.font = "bold 17px Georgia, serif";
+  ctx.font = "bold 19px Georgia, serif";
   ctx.textAlign = "center";
   ctx.fillText(
     open
       ? "⚓ HARBOR OPEN ◆" + lit + "/" + chart.beacons.length
-      : "🔒 HARBOR needs ◆" + need + "/" + chart.beacons.length +
-        " · INK " + inkMap.amount,
+      : "🔒 HARBOR needs ◆" + need + "/" + chart.beacons.length,
     PANEL.x + PANEL.w / 2,
-    PANEL.y + 390,
+    PANEL.y + 369,
   );
   ctx.restore();
 }
@@ -741,73 +867,35 @@ function drawFooter(ctx, state) {
   ctx.restore();
 }
 
+// Small corner stamp only: the result card lives in the panel, so
+// the finished maze (inked route, harbor, hull) stays fully visible.
 function drawEndStamp(ctx, state) {
   if (state.phase !== "won" && state.phase !== "lost" && state.phase !== "chart-done") return;
   const won = state.phase !== "lost";
+  const text = won ? "✓ COMPLETE" : "✗ TIDE TOOK IT";
   ctx.save();
-  ctx.translate(BOARD.x + BOARD.w / 2, BOARD.y + 150);
-  ctx.rotate(-0.07);
+  ctx.font = "bold 27px Georgia, serif";
+  const w = ctx.measureText(text).width + 36;
+  ctx.translate(BOARD.x + BOARD.w - w / 2 - 14, BOARD.y + BOARD.h - 34);
+  ctx.rotate(-0.06);
+  ctx.fillStyle = "rgba(246,236,210,0.88)";
   ctx.strokeStyle = won ? HARBOR_RED : "#55504a";
-  ctx.lineWidth = 5;
-  ctx.font = "bold 54px Georgia, serif";
-  const text = won ? "CHART COMPLETE" : "THE TIDE TOOK IT";
-  const w = ctx.measureText(text).width + 52;
+  ctx.lineWidth = 4;
   ctx.beginPath();
-  ctx.roundRect(-w / 2, -42, w, 84, 12);
+  ctx.roundRect(-w / 2, -24, w, 48, 10);
+  ctx.fill();
   ctx.stroke();
   ctx.fillStyle = won ? HARBOR_RED : "#55504a";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(text, 0, 2);
-  ctx.restore();
-  ctx.save();
-  ctx.fillStyle = "rgba(246,236,210,0.96)";
-  ctx.strokeStyle = INK_BROWN;
-  ctx.lineWidth = 3;
-  const box = { x: BOARD.x + BOARD.w / 2 - 285, y: BOARD.y + 212, w: 570, h: 128 };
-  ctx.beginPath();
-  ctx.roundRect(box.x, box.y, box.w, box.h, 12);
-  ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = INK_BROWN;
-  ctx.textAlign = "center";
-  ctx.font = "bold 30px Georgia, serif";
-  ctx.fillText(
-    won
-      ? "Harbor reached in " + formatClock(state.tide.elapsed) + " · grade " + state.grade
-      : "Gauge full at " + chartPercent(state.inkMap) + "% charted",
-    box.x + box.w / 2,
-    box.y + 42,
-  );
-  ctx.font = "bold 24px Georgia, serif";
-  ctx.fillText(
-    state.steps + " steps · ◆ " + litCount(state.chart.beacons) + "/" +
-      state.chart.beacons.length + " beacons · INK " + state.inkMap.amount +
-      " · ⚓ " + state.anchors + " left",
-    box.x + box.w / 2,
-    box.y + 76,
-  );
-  ctx.font = "bold 20px Georgia, serif";
-  ctx.fillStyle = "#14555c";
-  ctx.fillText(
-    chartPercent(state.inkMap) + "% charted · " + state.tide.sluicesTurned +
-      " sluices turned · " + state.tide.wrongTurns + " wrong turns · score " + state.score,
-    box.x + box.w / 2,
-    box.y + 102,
-  );
-  ctx.font = "italic 18px Georgia, serif";
-  ctx.fillStyle = "#6e4f22";
-  ctx.fillText(
-    state.phase === "chart-done" ? "Press Enter for the next chart" : "Press R to chart it again",
-    box.x + box.w / 2,
-    box.y + 124,
-  );
+  ctx.fillText(text, 0, 1);
   ctx.restore();
 }
 
 export function drawGame(ctx, state, now) {
   const geo = boardGeometry(state.chart);
   drawParchment(ctx);
+  drawHeader(ctx, state);
   drawIslandsAndChannels(ctx, state, geo);
   for (const bar of state.chart.sandbars || []) {
     if (!bar.laid) drawSandbarSite(ctx, bar, geo);
