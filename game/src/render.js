@@ -557,38 +557,39 @@ function drawBanner(ctx, state, now) {
 function drawToolRow(ctx, row, y) {
   const x = PANEL.x + 14;
   const w = PANEL.w - 28;
+  ctx.save();
   ctx.fillStyle = row.active ? "#f7e3ac" : "#efe0ba";
   ctx.strokeStyle = row.active ? "#c47b21" : "rgba(122,92,46,0.55)";
   ctx.lineWidth = row.active ? 2.4 : 1.4;
   ctx.beginPath();
-  ctx.roundRect(x, y, w, 28, 8);
+  ctx.roundRect(x, y, w, 26, 8);
   ctx.fill();
   ctx.stroke();
   // Key pill: the button, named.
   ctx.fillStyle = "#2e200e";
   ctx.beginPath();
-  ctx.roundRect(x + 7, y + 4, 36, 20, 6);
+  ctx.roundRect(x + 7, y + 3, 36, 20, 6);
   ctx.fill();
   ctx.fillStyle = "#ffe9b0";
   ctx.font = "bold 15px Georgia, serif";
   ctx.textAlign = "center";
-  ctx.fillText(row.key, x + 25, y + 19);
-  // Tool name + what it does.
+  ctx.textBaseline = "middle";
+  ctx.fillText(row.key, x + 25, y + 14);
+  // Tool name alone on the row, centered vertically.
   ctx.textAlign = "left";
   ctx.fillStyle = INK_BROWN;
-  ctx.font = "bold 15.5px Georgia, serif";
-  ctx.fillText(row.name, x + 52, y + 13);
-  ctx.font = "italic 11.5px Georgia, serif";
-  ctx.fillStyle = "#6e4f22";
-  ctx.fillText(row.effect, x + 52, y + 25);
-  // Count, big, with its unit under it.
+  ctx.font = "bold 17px Georgia, serif";
+  ctx.fillText(row.name, x + 52, y + 14);
+  // Count, big, with its unit beside it on the same line.
   ctx.textAlign = "right";
   ctx.fillStyle = row.active ? "#b3402a" : INK_BROWN;
-  ctx.font = "bold 15px Georgia, serif";
+  ctx.font = "bold 20px Georgia, serif";
   ctx.fillText(row.count, x + w - 10, y + 14);
+  const countW = ctx.measureText(row.count).width;
   ctx.font = "bold 11px Georgia, serif";
   ctx.fillStyle = "#6e4f22";
-  ctx.fillText(row.unit, x + w - 10, y + 25);
+  ctx.fillText(row.unit, x + w - 16 - countW, y + 15);
+  ctx.restore();
 }
 
 // The live counters, judge-size: TIME LEFT / STEPS / SCORE / INK
@@ -830,7 +831,7 @@ function drawPanel(ctx, state) {
       active: tide.anchorHold > 0,
     },
   ];
-  rows.forEach((row, i) => drawToolRow(ctx, row, PANEL.y + 222 + i * 30));
+  rows.forEach((row, i) => drawToolRow(ctx, row, PANEL.y + 222 + i * 31));
   // Exit lock state, impossible to miss.
   ctx.fillStyle = open ? "#1d7a4a" : "#b3402a";
   ctx.beginPath();
